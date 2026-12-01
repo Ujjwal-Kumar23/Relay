@@ -13,7 +13,7 @@ const port = Number(process.env.PORT ?? 4000)
 const clientOrigin = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173'
 const auth = createAuth(process.env.JWT_SECRET)
 const mail = createMailer({
-  smtpUrl: process.env.SMTP_URL, from: process.env.MAIL_FROM, clientOrigin, production: process.env.NODE_ENV === 'production',
+  smtpUrl: process.env.SMTP_URL, resendKey: process.env.RESEND_API_KEY, from: process.env.MAIL_FROM, clientOrigin, production: process.env.NODE_ENV === 'production',
 })
 await mongoose.connect(process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/relay')
 const iceServers = createIceConfig({

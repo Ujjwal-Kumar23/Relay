@@ -106,8 +106,10 @@ The API tests use an ephemeral MongoDB binary by default. Set `TEST_MONGODB_URI`
 
 ## Deployment preparation
 
+See the [production deployment runbook](docs/DEPLOYMENT.md) for provider setup and live acceptance checks.
+
 1. Create a database on MongoDB Atlas, create a scoped database user, and allow the Render service to connect.
-2. Create a Render Node service using the repository root and [render.yaml](render.yaml). Build with `npm ci --omit=dev`. Start with `npm run start -w server`. Point readiness checks at `/api/ready`, and use `/api/health` for liveness.
+2. Create a Render Free Node service using the repository root and [render.yaml](render.yaml). Build with `npm ci --omit=dev`. Start with `npm run start -w server`. Point readiness checks at `/api/ready`, and use `/api/health` for liveness.
 3. Set the Render environment variables below through the hosting dashboard. Keep the API on one instance while socket state is process-local.
 4. Import the repository into Vercel with `client` as the project root. Allow access to the shared workspace for dependency installation, use `npm run build`, and set only `VITE_API_URL` to the HTTPS Render origin. The checked-in Vercel configuration rewrites deep links to the SPA.
 5. Set Render’s `CLIENT_ORIGIN` to the exact Vercel origin. Verify readiness, authentication, a deep link, password reset, private attachment access, and a call between separate networks before sharing the deployment.
@@ -115,7 +117,7 @@ The API tests use an ephemeral MongoDB binary by default. Set `TEST_MONGODB_URI`
 | Render variable | Purpose |
 | --- | --- |
 | `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN` | Atlas connection, signing key and allowed HTTPS frontend origin |
-| `SMTP_URL`, `MAIL_FROM` | TLS SMTP endpoint and verified sender for reset and opt-in notification email |
+| `RESEND_API_KEY`, `MAIL_FROM` | Resend HTTPS API and verified sender for password reset and opt-in notifications on Render Free |
 | `CLOUDINARY_URL` | Authenticated file storage. The API checks authorization before proxying a short-lived private download. |
 | `TURN_URLS`, `TURN_SHARED_SECRET` | Server-side coturn configuration. Relay issues one-hour credentials. Static provider settings can instead be supplied through `ICE_SERVERS_JSON`. |
 

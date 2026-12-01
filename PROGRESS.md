@@ -97,3 +97,9 @@
 - The GitHub Actions file passed actionlint 1.7.12, and the job commands passed locally. Docker Compose configuration validated. Its daemon was unavailable, so runtime checks used local MongoDB and Mailpit. Hosted CI awaits its first GitHub run.
 - Removed generated release-check files and the redundant Mailpit download archive. The live databases, development tools, and screenshots were preserved. Relay's readiness endpoint remained available through localhost:5173.
 - Initialized main and prepared the staged initial release. No commit, remote, push, or deployment was created.
+
+## Internet deployment preparation
+
+- Confirmed GitHub Actions passed for commit 54f92e1. Switched the Render blueprint to Free and added a Resend HTTPS transport for password reset and notifications. Local SMTP remains available.
+- Documented Atlas, Cloudinary, Render, Vercel, TURN and email setup. Live URLs and production tests await provider account authorization.
+- Local lint, production build, 18 Node tests, and the Edge browser regression with native tab capture and Mailpit passed. Resend request formatting and redacted error handling were tested with a mock HTTPS transport.
