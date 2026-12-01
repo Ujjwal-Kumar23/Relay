@@ -1,0 +1,97 @@
+import { detectImage } from '../services/images.js'
+import { Router, raw } from 'express'
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
+import { z } from 'zod'
+import { Session, User } from '../models/index.js'
+import { HttpError, id, parse, text } from '../middleware/http.js'
+import { comparePassword, digest, hashPassword, publicUser, resetToken } from '../services/auth.js'
+
+const email = z.email().max(254).transform((value) => value.toLowerCase())
+const password = z.string().min(10).max(72).refine((value) => Buffer.byteLength(value) <= 72, 'Password exceeds 72 bytes')
+const credentials = z.object({ email, password })
+const profile = z.object({
+  name: text(80).optional(), status: z.enum(['Available', 'Busy', 'Away', 'Do Not Disturb']).optional(),
+  theme: z.enum(['light', 'dark']).optional(), notifications: z.boolean().optional(), emailNotifications: z.boolean().optional(),
+  statusMessage: z.string().trim().max(120).optional(), onboarded: z.literal(true).optional(),
+  sound: z.enum(['off', 'soft', 'chime']).optional(),
+}).strict()
+
+export function authRoutes(auth, sendReset, onSessionRevoked = () => {}) {
+  const router = Router()
+  const limit = rateLimit({ windowMs: 15 * 60_000, limit: 25, keyGenerator: (req) => ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? 'unknown'), standardHeaders: 'draft-8', legacyHeaders: false,
+    message: { error: 'Too many attempts. Try again later.' } })
+  const dummyHash = hashPassword('unused-dummy-password')
+
+  router.post('/register', limit, async (req, res) => {
+    const input = parse(credentials.extend({ name: text(80) }), req.body)
+    const user = await User.create({ ...input, password: await hashPassword(input.password) })
+    res.status(201).json(await auth.issue(user, 0))
+  })
+
+  router.post('/login', limit, async (req, res) => {
+    const input = parse(credentials, req.body)
+    const user = await User.findOne({ email: input.email }).select('+password +credentialVersion')
+    const valid = await comparePassword(input.password, user?.password ?? await dummyHash)
+    if (!valid || !user || user.disabled) throw new HttpError(401, 'Email or password is incorrect')
+    res.json(await auth.issue(user, user.credentialVersion))
+  })
+
+  router.post('/forgot', limit, async (req, res) => {
+    const input = parse(z.object({ email }), req.body)
+    if (!sendReset) throw new HttpError(503, 'Password recovery is unavailable')
+    const token = resetToken()
+    const user = await User.findOneAndUpdate({ email: input.email, disabled: false }, {
+      resetHash: digest(token), resetExpires: new Date(Date.now() + 30 * 60_000),
+    })
+    if (user) await sendReset(user.email, token).catch((error) => console.error('Password reset delivery failed:', error.code ?? error.name))
+    res.status(202).json({ message: 'If the account exists, a reset link will be sent.' })
+  })
+
+  router.post('/reset', limit, async (req, res) => {
+    const input = parse(z.object({ token: z.string().regex(/^[a-f\d]{64}$/), password }), req.body)
+    const user = await User.findOneAndUpdate({ resetHash: digest(input.token), resetExpires: { $gt: new Date() }, disabled: false }, {
+      $set: { password: await hashPassword(input.password), emailVerifiedAt: new Date() }, $unset: { resetHash: '', resetExpires: '' },
+      $inc: { credentialVersion: 1 },
+    })
+    if (!user) throw new HttpError(400, 'Reset link is invalid or expired')
+    onSessionRevoked(user.id)
+    res.sendStatus(204)
+  })
+
+  router.use(auth.required)
+  router.get('/me', (req, res) => res.json(publicUser(req.user)))
+  router.patch('/me', async (req, res) => {
+    req.user.set(parse(profile, req.body))
+    await req.user.save()
+    res.json(publicUser(req.user))
+  })
+  router.put('/me/avatar', raw({ type: 'image/*', limit: '1mb' }), async (req, res) => {
+    const mime = await detectImage(Buffer.isBuffer(req.body) ? req.body : null)
+    const avatar = '/auth/avatars/' + req.user.id
+    await User.updateOne({ _id: req.user.id }, { avatar, avatarData: req.body, avatarMime: mime })
+    res.json({ ...publicUser(req.user), avatar })
+  })
+  router.get('/avatars/:userId', async (req, res) => {
+    const user = await User.findOne({ _id: parse(id, req.params.userId), disabled: false }).select('+avatarData +avatarMime')
+    if (!user?.avatarData) throw new HttpError(404, 'Profile image not found')
+    res.type(user.avatarMime).send(user.avatarData)
+  })
+  router.post('/logout', async (req, res) => {
+    await Session.deleteOne({ _id: req.session.id })
+    onSessionRevoked(req.user.id, req.session.id)
+    res.sendStatus(204)
+  })
+  router.post('/password', limit, async (req, res) => {
+    const input = parse(z.object({ current: password, password }), req.body)
+    const user = await User.findById(req.user.id).select('+password +credentialVersion')
+    if (!await comparePassword(input.current, user.password)) throw new HttpError(400, 'Current password is incorrect')
+    const result = await User.updateOne({ _id: user.id, credentialVersion: user.credentialVersion }, {
+      $set: { password: await hashPassword(input.password) }, $inc: { credentialVersion: 1 },
+      $unset: { resetHash: '', resetExpires: '' },
+    })
+    if (!result.matchedCount) throw new HttpError(409, 'Password changed during this request')
+    onSessionRevoked(user.id)
+    res.sendStatus(204)
+  })
+  return router
+}

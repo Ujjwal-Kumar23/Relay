@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: relay-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run start -w server
+    healthCheckPath: /api/ready
+    numInstances: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.13.0
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: ICE_SERVERS_JSON
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+
+      - key: TURN_URLS
+        sync: false
+      - key: TURN_SHARED_SECRET
+        sync: false

@@ -1,0 +1,85 @@
+import mongoose from 'mongoose'
+
+const { Schema } = mongoose
+const ref = (model, required = true) => ({ type: Schema.Types.ObjectId, ref: model, required })
+const names = (max) => ({ type: String, trim: true, maxlength: max, required: true })
+function model(name, fields, indexes = []) {
+  const schema = new Schema(fields, { timestamps: true })
+  for (const [keys, options] of indexes) schema.index(keys, options)
+  return mongoose.model(name, schema)
+}
+
+export const User = model('User', {
+  name: names(80), email: { ...names(254), lowercase: true, unique: true },
+  password: { ...names(100), select: false }, role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  disabled: { type: Boolean, default: false }, avatar: String, avatarData: { type: Buffer, select: false }, avatarMime: { type: String, select: false },
+  status: { type: String, enum: ['Available', 'Busy', 'Away', 'Do Not Disturb'], default: 'Available' },
+  statusMessage: { type: String, maxlength: 120, default: '' }, department: ref('Department', false),
+  onboarded: { type: Boolean, default: false }, sound: { type: String, enum: ['off', 'soft', 'chime'], default: 'off' },
+  theme: { type: String, enum: ['light', 'dark'], default: 'light' },
+  notifications: { type: Boolean, default: true },
+  emailNotifications: { type: Boolean, default: false }, emailVerifiedAt: Date,
+  resetHash: { type: String, select: false }, resetExpires: { type: Date, select: false },
+  credentialVersion: { type: Number, default: 0, select: false },
+}, [[{ resetHash: 1 }, { sparse: true }]])
+
+export const Session = model('Session', {
+  user: ref('User'), expiresAt: { type: Date, required: true }, version: { type: Number, required: true },
+}, [[{ expiresAt: 1 }, { expireAfterSeconds: 0 }], [{ user: 1 }]])
+
+export const Conversation = model('Conversation', {
+  title: { type: String, default: '', maxlength: 100 },
+  kind: { type: String, enum: ['direct', 'group', 'channel'], required: true },
+  members: [ref('User')], directKey: String, channel: ref('Channel', false), creator: ref('User'),
+  pinnedBy: [ref('User')], archivedBy: [ref('User')],
+  reads: { type: Map, of: Date, default: {} },
+}, [[{ members: 1, updatedAt: -1 }], [{ directKey: 1 }, { unique: true, sparse: true }], [{ channel: 1 }, { unique: true, sparse: true }]])
+
+export const Message = model('Message', {
+  conversation: ref('Conversation'), author: ref('User'), body: { type: String, maxlength: 4000, default: '' },
+  replyTo: ref('Message', false), attachments: [ref('Attachment')], pinned: Boolean,
+  editedAt: Date, deletedAt: Date, announcement: Boolean,
+  forwarded: Boolean,
+  reactions: { type: Map, of: [ref('User')], default: {} },
+}, [[{ conversation: 1, _id: -1 }], [{ conversation: 1, deletedAt: 1, createdAt: -1 }]])
+
+export const Team = model('Team', {
+  name: names(100), description: { type: String, maxlength: 500 }, owner: ref('User'),
+  members: [{ _id: false, user: ref('User'), role: { type: String, enum: ['owner', 'admin', 'member'], required: true } }],
+}, [[{ 'members.user': 1 }]])
+
+export const Channel = model('Channel', {
+  team: ref('Team'), name: names(100), private: { type: Boolean, default: false }, members: [ref('User')],
+}, [[{ team: 1, name: 1 }, { unique: true }]])
+
+export const Meeting = model('Meeting', {
+  title: names(120), owner: ref('User'), participants: [ref('User')], startsAt: Date, endsAt: Date,
+  video: { type: Boolean, default: true }, lobby: { type: Boolean, default: false }, reminderMinutes: Number, removed: [ref('User')], cancelled: Boolean, reminderAt: Date, joined: [ref('User')],
+  responses: { type: Map, of: String, default: {} },
+}, [[{ participants: 1, startsAt: 1 }], [{ reminderAt: 1 }]])
+
+export const Notification = model('Notification', {
+  user: ref('User'), kind: names(40), text: names(220), target: String, readAt: Date, dedupe: String,
+}, [[{ user: 1, createdAt: -1 }], [{ dedupe: 1 }, { unique: true, sparse: true }]])
+
+export const Attachment = model('Attachment', {
+  owner: ref('User'), conversation: ref('Conversation', false), name: names(180), mime: names(120),
+  size: { type: Number, required: true, min: 1 }, key: names(250), storage: { type: String, enum: ['local', 'cloudinary'], required: true },
+  data: { type: Buffer, select: false },
+}, [[{ conversation: 1, createdAt: -1 }]])
+
+export const Invitation = model('Invitation', {
+  team: ref('Team'), user: ref('User'), sender: ref('User'), status: { type: String, enum: ['pending', 'accepted', 'declined'], default: 'pending' },
+}, [[{ team: 1, user: 1 }, { unique: true }], [{ user: 1, status: 1 }]])
+
+export const ActivityLog = model('ActivityLog', {
+  actor: ref('User'), action: names(80), target: names(100), details: { type: String, maxlength: 500 }, resolvedAt: Date,
+}, [[{ action: 1, createdAt: -1 }]])
+
+
+export const Organization = model('Organization', {
+  key: { ...names(30), unique: true }, name: names(100),
+})
+export const Department = model('Department', {
+  name: names(100), normalized: { ...names(100), unique: true },
+})

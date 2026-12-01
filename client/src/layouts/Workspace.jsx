@@ -1,0 +1,99 @@
+import { WorkspaceError } from '../components/WorkspaceError.jsx'
+import { useNotificationSound } from '../hooks/useNotificationSound.js'
+import { useLoad } from '../hooks/useLoad.js'
+import { useConnection, useEvent } from '../context/realtime.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { AudioLines, Bell, CalendarDays, Files, MessagesSquare, Search, Settings, Shield, Users, Video } from 'lucide-react'
+import { api, setToken } from '../services/api.js'
+import { setUser } from '../store/index.js'
+import { useFeedback } from '../context/feedback.jsx'
+import { Avatar } from '../components/Avatar.jsx'
+
+const destinations = [
+  ['/', 'Chat', MessagesSquare], ['/teams', 'Teams', Users], ['/meetings', 'Meetings', Video],
+  ['/calendar', 'Calendar', CalendarDays], ['/files', 'Files', Files], ['/activity', 'Activity', Bell],
+]
+
+export function Workspace() {
+  const user = useSelector((state) => state.account.user)
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const act = useFeedback()
+  const [query, setQuery] = useState('')
+  const search = useRef(null)
+  const [onboarding, showOnboarding] = useState(false)
+  useNotificationSound(user.notifications && user.status !== 'Do Not Disturb' ? user.sound : 'off')
+  useEffect(() => {
+    const handler = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyK') {
+        event.preventDefault()
+        search.current?.focus()
+      }
+      if (event.key === 'Escape') {
+        const menu = document.activeElement?.closest('details[open]')
+        if (menu) { menu.open = false; menu.querySelector('summary')?.focus() }
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+  const connection = useConnection()
+  const activity = useLoad('/activity/unread')
+  useEvent('activity', activity.reload)
+  useEvent('connect', activity.reload)
+  const nav = user.role === 'admin' ? [...destinations, ['/admin', 'Admin', Shield]] : destinations
+
+  async function logout() {
+    if (!await act(() => api.post('/auth/logout'))) return
+    setToken(null)
+    dispatch(setUser(null))
+    navigate('/login')
+  }
+
+  return <div className="workspace" data-theme={user.theme}>
+    <a className="skip" href="#content">Skip to content</a>
+    <header className="topbar">
+      <Link to="/" className="wordmark"><AudioLines aria-hidden="true" /> Relay</Link>
+      <form className="search" role="search" onSubmit={(event) => {
+        event.preventDefault()
+        if (query.trim()) navigate('/search?q=' + encodeURIComponent(query.trim()))
+      }}>
+        <Search size={17} aria-hidden="true" />
+        <input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" aria-keyshortcuts="Control+Shift+K Meta+Shift+K" aria-label="Search workspace" placeholder="Search workspace" />
+      </form>
+      <details className="profile">
+        <summary aria-label="Account menu"><Avatar user={user} /><span>{user.name}</span></summary>
+        <div className="profile-menu">
+          <div className="line"><Avatar user={user} /><div><strong>{user.name}</strong><p className="muted">{user.status}</p>{user.statusMessage && <p className="muted status-message">{user.statusMessage}</p>}</div></div>
+          <Link to="/settings"><Settings size={16} /> Settings</Link>
+          <button onClick={(event) => { event.currentTarget.closest('details').open = false; showOnboarding(true) }}>Workspace guide</button>
+          <button onClick={logout}>Sign out</button>
+        </div>
+      </details>
+    </header>
+    <nav className="rail" aria-label="Workspace">
+      {nav.map(([path, label, Icon]) => <NavLink key={path} to={path} end={path === '/'}><Icon size={21} />{label}{label === 'Activity' && activity.data?.unread > 0 && <span className="rail-count" aria-label={activity.data.unread + ' unread'}>{Math.min(activity.data.unread, 99)}</span>}</NavLink>)}
+    </nav>
+    <main id="content" className="content" tabIndex={-1}>
+      {(!user.onboarded || onboarding) && <details className="onboarding" open={onboarding}>
+        <summary>Getting started with Relay</summary>
+        <div className="stack">
+          <div className="line"><Link to="/">Start a chat</Link><Link to="/teams">Browse teams</Link><Link to="/settings">Set your availability</Link></div>
+          <p>Use Ctrl+Shift+K or Command+Shift+K to focus workspace search. Ctrl+Enter or Command+Enter sends a chat draft. Escape closes a focused menu.</p>
+          <button onClick={async () => {
+            const response = await act(() => api.patch('/auth/me', { onboarded: true }))
+            if (response) { dispatch(setUser(response.data)); showOnboarding(false) }
+          }}>Dismiss guide</button>
+        </div>
+      </details>}
+      {['offline', 'reconnecting', 'unavailable'].includes(connection?.state) && <div className="connection-banner line split" role="status">
+        <span>{connection.state === 'offline' ? 'You’re offline. Drafts stay open in this tab.' : 'Live updates are reconnecting.'}</span>
+        {connection.state === 'unavailable' && <button onClick={connection.reconnect}>Retry live connection</button>}
+      </div>}
+      <WorkspaceError path={location.pathname}><Outlet /></WorkspaceError>
+    </main>
+  </div>
+}
