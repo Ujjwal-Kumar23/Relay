@@ -103,3 +103,11 @@
 - Confirmed GitHub Actions passed for commit 54f92e1. Switched the Render blueprint to Free and added a Resend HTTPS transport for password reset and notifications. Local SMTP remains available.
 - Documented Atlas, Cloudinary, Render, Vercel, TURN and email setup. Live URLs and production tests await provider account authorization.
 - Local lint, production build, 18 Node tests, and the Edge browser regression with native tab capture and Mailpit passed. Resend request formatting and redacted error handling were tested with a mock HTTPS transport.
+
+## Live deployment · 2 December 2026
+
+- Frontend is live on [Vercel](https://relay-omega-eight.vercel.app). The existing [Render Free API](https://relay-api-a67v.onrender.com/api/ready) is healthy against the existing Atlas M0 cluster. Atlas access is scoped to the Render service's published outbound CIDRs.
+- Fixed Render startup by replacing a malformed secret-file setup with separate secret environment entries and restoring the standard API start command. Configured the Vercel API URL and Render’s exact production origin.
+- Production smoke checks passed for registration, sign-in, direct and group chat, activity notifications, authorized attachment uploads and downloads, nonmember denial, HTTPS and secure WebSockets. Two browser sessions received audio and video on the same network, and the remote browser decoded the shared native tab.
+- Cloudinary and TURN are awaiting provider configuration. Attachments currently use MongoDB and calls use STUN. Cross-network TURN relay and production email were not exercised. Email is deferred until a verified sending domain is available.
+- GitHub Actions passed for deployment source commit d51027e. No paid resources were purchased.

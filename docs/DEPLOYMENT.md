@@ -2,6 +2,10 @@
 
 This runbook uses Render Free for the API and a Vercel project for the client. Use free or existing provider plans and review the billing screen before provisioning. Keep all credentials in provider dashboards or an approved secret store.
 
+## Existing production resources
+
+Reuse the [Relay Vercel project](https://relay-omega-eight.vercel.app), the [Relay Free Render service](https://dashboard.render.com/web/srv-dc7fb58m7kps73e6lib0), and the Atlas `RelayFree` M0 cluster in `Relay-Production`. The API origin is `https://relay-api-a67v.onrender.com`. The Atlas allowlist contains the two outbound ranges returned by the Singapore Render service. Production credentials are stored as separate Render environment variables. The Vercel client receives only the public API origin.
+
 ## 1. Reserve the frontend origin
 
 Sign in to Vercel and authorize importing the Relay GitHub repository. Note the canonical production HTTPS origin, with no trailing slash. Set the project root to `client`, leave access to files outside the root enabled for the npm workspace, and use the Vite preset, `npm run build`, and `dist`. Set `VITE_API_URL` once the backend origin is known.
@@ -11,13 +15,13 @@ Sign in to Vercel and authorize importing the Relay GitHub repository. Note the 
 - **Atlas**. Create an M0 Free cluster. Create a dedicated database user with read/write access to the `relay` database. Use the Drivers connection string with `relay` as the database name. Add the Render service's outbound ranges to the Atlas project access list after the Render service is created. Enter the connection string directly into Render's secret settings. [Atlas Free cluster](https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/) · [Render outbound IPs](https://render.com/docs/outbound-ip-addresses)
 - **Cloudinary**. Use a dedicated product environment when available. Set its `CLOUDINARY_URL` in Render. Relay uploads authenticated raw assets and checks conversation membership before proxying a signed download. [Cloudinary access control](https://cloudinary.com/documentation/control_access_to_media)
 - **Email**. Verify a sending domain in Resend, create a sending API key, and set `RESEND_API_KEY` and `MAIL_FROM` in Render. Set `MAIL_FROM` to a sender on that verified domain. Use a domain you control. Render Free blocks standard SMTP ports. Relay uses HTTPS with Resend when the key is set and retains SMTP for local Mailpit or other service plans. [Resend send API](https://resend.com/docs/api-reference/emails/send-email) · [Render Free limits](https://render.com/docs/free)
-- **TURN**. Provision a coturn-compatible relay on an approved plan. Set its UDP and TLS/TCP URLs in `TURN_URLS` and its shared auth secret in `TURN_SHARED_SECRET`. For another provider offering static ICE credentials, enter the server JSON in `ICE_SERVERS_JSON`. Relay offers those static credentials to authenticated clients, so scope them to Relay and rotate them. Relay issues one-hour client credentials for the coturn configuration.
+- **TURN**. Provision a coturn-compatible relay on an approved plan. Set its UDP and TLS/TCP URLs in `TURN_URLS` and its shared auth secret in `TURN_SHARED_SECRET`. For the [Metered Free TURN plan](https://www.metered.ca/stun-turn), create a Relay credential and enter its ICE server array in `ICE_SERVERS_JSON`. Use the no-credit-card plan and stay within its published quota. Relay offers those static credentials to authenticated clients, so scope them to Relay and rotate them. Relay issues one-hour client credentials for the coturn configuration.
 
 ## 3. Deploy the API
 
 Connect the repository in Render. Verify the **Free** instance selection. Use the repository root with build command `npm ci --omit=dev`, start command `npm run start -w server`, and health check `/api/ready`. The [blueprint](../render.yaml) supplies these defaults. Keep one API instance.
 
-Set `NODE_ENV=production`, `CLIENT_ORIGIN` to the Vercel HTTPS origin, `MONGODB_URI` to the Atlas connection string, and `JWT_SECRET` to a high-entropy value of at least 32 bytes. Let Render supply `PORT`. Add the integration variables from step 2. Keep secrets solely on the API service.
+Set `NODE_ENV=production`, `CLIENT_ORIGIN` to the Vercel HTTPS origin, `MONGODB_URI` to the Atlas connection string, and `JWT_SECRET` to a high-entropy value of at least 32 bytes. Let Render supply `PORT`. Add the integration variables from step 2. Keep secrets solely on the API service. Email may remain disabled until a verified sending domain is available. The app stores attachments in MongoDB while Cloudinary is unset and uses STUN while TURN is unset.
 
 Check `/api/health` for liveness and `/api/ready` for database readiness. Render terminates HTTPS and accepts WebSocket upgrades on the same origin. Free instances can spin down between requests. [Render WebSockets](https://render.com/docs/websocket) · [Render Free limitations](https://render.com/docs/free)
 

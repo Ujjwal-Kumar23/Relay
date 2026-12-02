@@ -2,6 +2,13 @@
 
 Relay is a real-time collaboration workspace for small teams. It combines group and direct messaging, team channels, browser meetings, shared files, and a calendar in a responsive interface with original branding.
 
+## Live deployment
+
+- [Relay workspace](https://relay-omega-eight.vercel.app)
+- [API readiness](https://relay-api-a67v.onrender.com/api/ready)
+
+The API uses Render Free and MongoDB Atlas M0. The API can take a moment to wake after inactivity. See the [production runbook](docs/DEPLOYMENT.md) for integration setup and operational checks.
+
 ## Screenshots
 
 ![Relay chat with a pinned conversation and formatted messages](docs/screenshots/chat.png)
