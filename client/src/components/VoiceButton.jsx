@@ -67,7 +67,7 @@ export function VoiceButton({ onFile, disabled }) {
     if (mounted.current) setPending(false)
   }
 
-  return <button type="button" onClick={toggle} aria-pressed={active} disabled={pending || (disabled && !active)}>
-    {active ? <Square size={16} /> : <Mic size={16} />}{active ? 'Stop voice note' : 'Record voice note'}
+  return <button type="button" onClick={toggle} aria-pressed={active} title={active ? 'Stop voice note' : 'Record voice note'} aria-label={active ? 'Stop voice note' : 'Record voice note'} disabled={pending || (disabled && !active)}>
+    {active ? <Square size={16} /> : <Mic size={16} />}{active && <span role="status">Recording</span>}
   </button>
 }

@@ -1,4 +1,4 @@
-import { Archive, Ellipsis, Pin, PinOff } from 'lucide-react'
+import { Bell, BellOff, Archive, Ellipsis, Pin, PinOff } from 'lucide-react'
 import { api } from '../services/api.js'
 import { useFeedback } from '../context/feedback.jsx'
 
@@ -13,6 +13,9 @@ export function ChatMenu({ conversation, reload }) {
     <div className="menu-items">
       <button onClick={(event) => update(event, { pinned: !conversation.pinned })}>
         {conversation.pinned ? <PinOff size={16} /> : <Pin size={16} />}{conversation.pinned ? 'Unpin chat' : 'Pin chat'}
+      </button>
+      <button onClick={(event) => update(event, { muted: !conversation.muted })}>
+        {conversation.muted ? <Bell size={16} /> : <BellOff size={16} />}{conversation.muted ? 'Unmute chat' : 'Mute chat'}
       </button>
       <button onClick={(event) => update(event, { archived: !conversation.archived })}>
         <Archive size={16} />{conversation.archived ? 'Restore chat' : 'Archive chat'}

@@ -13,7 +13,7 @@ The API uses Render Free and MongoDB Atlas M0. The API can take a moment to wake
 
 ![Relay chat with a pinned conversation and formatted messages](docs/screenshots/chat.png)
 
-[Sign-in](docs/screenshots/sign-in.png) · [Calendar](docs/screenshots/calendar.png) · [Administration](docs/screenshots/administration.png)
+[Message actions](docs/screenshots/chat-actions.png) ? [Mobile dark mode](docs/screenshots/chat-mobile-dark.png) ? [Sign-in](docs/screenshots/sign-in.png) · [Calendar](docs/screenshots/calendar.png) · [Administration](docs/screenshots/administration.png)
 
 Screenshots were captured in an isolated workspace with fictional accounts. See [release checks](docs/RELEASE.md#regenerate-screenshots) to reproduce them.
 
@@ -129,3 +129,12 @@ See the [production deployment runbook](docs/DEPLOYMENT.md) for provider setup a
 | `TURN_URLS`, `TURN_SHARED_SECRET` | Server-side coturn configuration. Relay issues one-hour credentials. Static provider settings can instead be supplied through `ICE_SERVERS_JSON`. |
 
 Provider documentation covers [Render SMTP](https://render.com/articles/can-i-send-email-over-smtp-from-render), [Cloudinary access control](https://cloudinary.com/documentation/control_access_to_media) and [coturn](https://github.com/coturn/coturn/blob/master/man/man1/turnserver.1).
+
+
+### Chat notifications
+
+Relay counts unread direct, group and channel messages using server-side read receipts. The workspace navigation, conversation sidebar and tab title update after Socket.io events, and reconnecting refreshes the counts. A conversation advances its read receipt when the window has focus and the thread is at the latest messages. Activity has its own read state.
+
+In Settings, select **Notification sound** and optionally enable **Desktop notifications** with a sender-only or sender-and-preview display. Desktop notification preferences are per account and browser. Mute individual conversations from their options menu. A muted conversation still contributes to unread counts. Sound playback may require interacting with Relay first. Desktop notifications require browser permission, a secure context and operating system support. In browsers without Web Locks, the tab badge and in-app counts still work and message sound and desktop alerts are disabled. Notification delivery requires an open, connected Relay tab. Browser or operating system suspension can delay live events. Relay does not implement Web Push. The desktop notification constructor is unavailable on most mobile browsers. [Notifications API](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification)
+
+Type **@** in the composer to pick a conversation member. Use the arrow keys and Enter or Tab to select. Enter sends and Shift+Enter creates a new line. Message actions are available from the three-dot menu, and reactions can be selected from the compact toolbar or the reaction picker.

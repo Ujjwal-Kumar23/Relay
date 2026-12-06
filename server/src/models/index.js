@@ -31,7 +31,7 @@ export const Conversation = model('Conversation', {
   title: { type: String, default: '', maxlength: 100 },
   kind: { type: String, enum: ['direct', 'group', 'channel'], required: true },
   members: [ref('User')], directKey: String, channel: ref('Channel', false), creator: ref('User'),
-  pinnedBy: [ref('User')], archivedBy: [ref('User')],
+  pinnedBy: [ref('User')], archivedBy: [ref('User')], mutedBy: [ref('User')],
   reads: { type: Map, of: Date, default: {} },
 }, [[{ members: 1, updatedAt: -1 }], [{ directKey: 1 }, { unique: true, sparse: true }], [{ channel: 1 }, { unique: true, sparse: true }]])
 

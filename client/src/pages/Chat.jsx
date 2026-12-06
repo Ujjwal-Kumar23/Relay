@@ -1,3 +1,6 @@
+import { MessageActions } from '../components/MessageActions.jsx'
+import { readDraft, useMentions } from '../hooks/useMentions.js'
+import { badgeText } from '../hooks/useUnread.js'
 import { RichMessage } from '../components/RichMessage.jsx'
 import { VoiceButton } from '../components/VoiceButton.jsx'
 import { ChatMenu } from '../components/ChatMenu.jsx'
@@ -5,7 +8,7 @@ import { FileItem } from '../components/FileItem.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Hash, MessageCirclePlus, MessagesSquare, Pin, Plus, Search, Send } from 'lucide-react'
+import { ArrowDown, Bold, Code, Copy, Flag, Forward, Hash, Italic, MessageCirclePlus, MessagesSquare, Paperclip, Pencil, Phone, Pin, PinOff, Plus, Reply, Search, Send, Smile, Trash2, Video, X } from 'lucide-react'
 import { api } from '../services/api.js'
 import { useLoad } from '../hooks/useLoad.js'
 import { useFeedback } from '../context/feedback.jsx'
@@ -15,6 +18,14 @@ import { Empty, LoadState } from '../components/States.jsx'
 import { People } from '../components/People.jsx'
 
 const emojis = ['👍', '❤️', '😂', '🎉', '👀']
+const reactions = [...emojis, '\u{1f525}', '\u{1f64c}', '\u{1f622}', '\u{1f44f}']
+const dateKey = (value) => new Date(value).toDateString()
+const dateLabel = (value) => {
+  const today = new Date()
+  if (dateKey(value) === dateKey(today)) return 'Today'
+  today.setDate(today.getDate() - 1)
+  return dateKey(value) === dateKey(today) ? 'Yesterday' : new Date(value).toLocaleDateString(undefined, { dateStyle: 'long' })
+}
 const time = (value) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 export const conversationTitle = (conversation, user) => conversation.title || conversation.members.filter((member) => member?._id !== user).map((member) => member?.name).join(', ') || 'Conversation'
 
@@ -30,13 +41,17 @@ export function Chat() {
   const [members, setMembers] = useState([])
   const [search, setSearch] = useState('')
   const list = conversations.data || []
-  const current = list.find((item) => item._id === conversationId) || detail.data
+  const summary = list.find((item) => item._id === conversationId)
+  const current = detail.data ? { ...summary, ...detail.data, unread: summary?.unread } : summary
   const matched = list.filter((item) => conversationTitle(item, user.id).toLowerCase().includes(search.trim().toLowerCase()))
   useEvent('connect', conversations.reload)
   useEvent('conversation', () => { conversations.reload(); detail.reload() })
   useEvent('team', conversations.reload)
   useEvent('message', conversations.reload)
-  useEvent('read', conversations.reload)
+  useEvent('read', (event) => {
+    conversations.reload()
+    if (event.id === conversationId) detail.reload()
+  })
 
   return <div className={'inbox' + (conversationId ? ' inbox-selected' : '')}>
     <aside className="inbox-list">
@@ -63,14 +78,16 @@ export function Chat() {
       </form>}
       <LoadState result={conversations} />
       <div className="conversation-list">
-        {matched.map((item) => <div className="chat-row" key={item._id}><Link aria-current={item._id === conversationId ? 'page' : undefined} to={'/chat/' + item._id}>
+        {matched.map((item) => <div className={item.unread ? "chat-row unread-chat" : "chat-row"} key={item._id}><Link aria-current={item._id === conversationId ? 'page' : undefined} to={'/chat/' + item._id}>
           {item.kind === 'channel' ? <Hash size={19} /> : <Avatar user={item.members.find((member) => member?._id !== user.id)} />}
-          <span>{conversationTitle(item, user.id)}</span>{item.pinned && <Pin size={14} aria-label="Pinned chat" />}{item.unread > 0 && <strong className="pill" aria-label={item.unread + ' unread'}>{item.unread}</strong>}
+          <span className="conversation-copy"><span>{conversationTitle(item, user.id)}</span>
+            {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{[a-f\d]{24}\}/gi, '@member') : 'Attachment'}</small>}</span>
+          {item.latest && <time dateTime={item.latest.createdAt}>{new Date(item.latest.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>}{item.pinned && <Pin size={14} aria-label="Pinned chat" />}{item.unread > 0 && <strong className="pill" aria-label={item.unread + ' unread'}>{badgeText(item.unread)}</strong>}
         </Link><ChatMenu conversation={item} reload={conversations.reload} /></div>)}
       </div>
       {!conversations.loading && !matched.length && <p className="muted">{search ? 'No matching conversations' : view === 'archived' ? 'No archived conversations' : view === 'pinned' ? 'No pinned conversations' : 'No conversations yet'}</p>}
     </aside>
-    {conversationId ? <Thread key={conversationId} id={conversationId} current={current?.kind === 'channel' && detail.data ? { ...current, members: detail.data.members } : current} user={user} refresh={() => { conversations.reload(); detail.reload() }} />
+    {conversationId ? <Thread key={conversationId} id={conversationId} current={current} user={user} refresh={() => { conversations.reload(); detail.reload() }} />
       : <div className="thread-welcome"><MessagesSquare size={40} /><Empty title="Your conversations">Select a conversation or start a new one.</Empty>
         <button className="primary" onClick={() => setCreating(true)}><MessageCirclePlus size={18} /> New conversation</button></div>}
   </div>
@@ -88,6 +105,10 @@ function Thread({ id, current, user, refresh }) {
   const [older, setOlder] = useState([])
   const [more, setMore] = useState(null)
   const [body, setBody] = useState('')
+  const mentions = useMentions(body, setBody, current?.members || [], user.id, editor)
+  const [atBottom, setAtBottom] = useState(true)
+  const [firstUnread, setFirstUnread] = useState(null)
+  const initialRead = useRef(false)
   const [files, setFiles] = useState([])
   const [dragging, setDragging] = useState(false)
   const [forwarding, setForwarding] = useState(null)
@@ -97,7 +118,7 @@ function Thread({ id, current, user, refresh }) {
     const start = editor.current.selectionStart
     const end = editor.current.selectionEnd
     const value = (body.slice(0, start) + prefix + body.slice(start, end) + suffix + body.slice(end)).slice(0, 4000)
-    setBody(value)
+    mentions.change(value, start + prefix.length, false)
     editor.current.focus()
     requestAnimationFrame(() => editor.current?.setSelectionRange(start + prefix.length, end + prefix.length))
   }
@@ -133,12 +154,42 @@ function Thread({ id, current, user, refresh }) {
     return () => clearTimeout(timer)
   }, [typing])
 
+  const readAt = current?.reads?.[user.id]
+  const conversationReady = Boolean(current)
+  const [readingWindow, setReadingWindow] = useState(() => document.visibilityState === 'visible' && document.hasFocus())
   useEffect(() => {
-    if (!last) return
-    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
-    if (read.current === last) return
-    api.put('/conversations/' + id + '/read', { message: last }).then(() => { read.current = last }).catch(() => {})
-  }, [id, last])
+    const update = () => setReadingWindow(document.visibilityState === 'visible' && document.hasFocus())
+    document.addEventListener('visibilitychange', update)
+    window.addEventListener('focus', update)
+    window.addEventListener('blur', update)
+    return () => {
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('focus', update)
+      window.removeEventListener('blur', update)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!current || !recent || initialRead.current) return
+    initialRead.current = true
+    setFirstUnread(recent.find((message) => !message.deletedAt && message.author?._id !== user.id &&
+      (!readAt || message.createdAt > readAt))?._id)
+  }, [current, readAt, recent, user.id])
+
+  useEffect(() => {
+    if (last && atBottom && !pinnedOnly && !searchOpen) {
+      scroller.current.scrollTop = scroller.current.scrollHeight
+    }
+  }, [atBottom, last, pinnedOnly, searchOpen])
+
+  useEffect(() => {
+    if (!last || !conversationReady || !atBottom || !readingWindow || pinnedOnly || searchOpen ||
+      read.current === last || !document.hasFocus() || document.visibilityState !== 'visible') return
+    const controller = new AbortController()
+    api.put('/conversations/' + id + '/read', { message: last }, { signal: controller.signal })
+      .then(() => { read.current = last }).catch(() => {})
+    return () => controller.abort()
+  }, [id, last, conversationReady, atBottom, readingWindow, pinnedOnly, searchOpen, result.version])
 
   async function modify(message, fields) {
     const response = await act(() => api.patch('/conversations/' + id + '/messages/' + message._id, fields))
@@ -150,10 +201,15 @@ function Thread({ id, current, user, refresh }) {
   async function submit(event) {
     event.preventDefault()
     if (sending || (!body.trim() && (!files.length || edit))) return
+    const wireBody = mentions.serialize()
+    if (wireBody.length > 4000) {
+      await act(() => Promise.reject(new Error("Shorten the message before sending.")))
+      return
+    }
     setSending(true)
     try {
       if (edit) {
-        if (await modify(edit, { body }) === false) return
+        if (await modify(edit, { body: wireBody }) === false) return
       } else {
         const sent = await act(async () => {
           const attachments = []
@@ -169,12 +225,12 @@ function Thread({ id, current, user, refresh }) {
             uploaded.current.set(file, data._id)
             attachments.push(data._id)
           }
-          return api.post('/conversations/' + id + '/messages', { body, replyTo: reply?._id, announcement, attachments })
+          return api.post('/conversations/' + id + '/messages', { body: wireBody, replyTo: reply?._id, announcement, attachments })
         })
         if (!sent) return
         setFiles([])
       }
-      setBody('')
+      mentions.load('')
       setReply(null)
       setEdit(null)
       setAnnouncement(false)
@@ -187,14 +243,17 @@ function Thread({ id, current, user, refresh }) {
   return <section className="thread">
     <header className="thread-header line split">
       <div><Link className="back-list" to="/">All conversations</Link><h2>{title}</h2>
-        {partner && <p className="muted">{online ? partner.status : 'Offline'}{partner.statusMessage && ' · ' + partner.statusMessage}</p>}</div>
-            <div className="line">{current && [false, true].map((video) => <button key={String(video)} type="button" onClick={async () => {
+        {partner && <p className="muted"><span aria-hidden="true" className={'presence-dot' + (online ? ' online' : '')} />{online ? partner.status : 'Offline'}{partner.statusMessage && ' · ' + partner.statusMessage}</p>}</div>
+            <div className="line">{current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={async () => {
         const response = await act(() => api.post('/meetings', { title, video, conversation: id }))
         if (response) navigate('/meetings/' + response.data._id)
-      }}>{video ? 'Video call' : 'Audio call'}</button>)}
+      }}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}
       <button type="button" aria-pressed={searchOpen} aria-label="Search conversation" onClick={() => setSearchOpen(!searchOpen)}><Search size={18} /></button>{current && <ChatMenu conversation={current} reload={refresh} />}<button type="button" aria-pressed={pinnedOnly} onClick={() => setPinnedOnly(!pinnedOnly)}>{pinnedOnly ? 'All messages' : 'Pinned'}</button></div>
     </header>
-    <div className="message-list" ref={scroller} aria-label="Messages">
+    <div className="message-list" ref={scroller} aria-label="Messages" onScroll={(event) => {
+      const { scrollHeight, scrollTop, clientHeight } = event.currentTarget
+      setAtBottom(scrollHeight - scrollTop - clientHeight < 48)
+    }}>
       {searchOpen && <section className="card stack chat-search">
         <form role="search" className="line" onSubmit={(event) => {
           event.preventDefault()
@@ -202,47 +261,66 @@ function Thread({ id, current, user, refresh }) {
         }}><input name="term" type="search" aria-label="Find messages in this conversation" placeholder="Find messages" maxLength={100} /><button>Find</button></form>
         <LoadState result={searchResults} />
         {searchResults.data?.length === 0 && <p className="muted">No matching messages</p>}
-        {searchResults.data?.map((message) => <article className="stack" key={message._id}><strong>{message.author?.name} · {time(message.createdAt)}</strong><p>{<RichMessage text={readable(message.body, current)} />}</p></article>)}
+        {searchResults.data?.map((message) => <article className="stack" key={message._id}><strong>{message.author?.name} · {time(message.createdAt)}</strong><p>{<RichMessage text={message.body} members={current?.members} />}</p></article>)}
       </section>}
       <LoadState result={result} />
       {(more ?? result.data?.more) && <button onClick={async () => {
         const response = await act(() => api.get('/conversations/' + id + '/messages?before=' + messages[0]._id))
         if (response) {
+          const panel = scroller.current
+          const height = panel.scrollHeight
+          const top = panel.scrollTop
           setOlder([...response.data.messages, ...older])
+          requestAnimationFrame(() => { panel.scrollTop = top + panel.scrollHeight - height })
           setMore(response.data.more)
         }
       }}>Load earlier messages</button>}
       {result.data && messages.length === 0 && <Empty title="No messages yet">Start the conversation below.</Empty>}
-      {messages.filter((message) => !pinnedOnly || message.pinned).map((message) => {
+      {messages.filter((message) => !pinnedOnly || message.pinned).map((message, index, visible) => {
+        const previous = visible[index - 1]
+        const dayChanged = dateKey(previous?.createdAt) !== dateKey(message.createdAt)
+        const grouped = previous && !message.editedAt && !message.pinned && !message.announcement && !message.forwarded && !dayChanged && previous.author?._id === message.author?._id &&
+          Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 300000 && message._id !== firstUnread
         const original = byId.get(message.replyTo)
         const receipts = Object.entries(current?.reads || {}).filter(([reader, date]) => reader !== user.id && date >= message.createdAt).length
-        return <article key={message._id} className={'message' + (message.announcement ? ' announcement' : '')}>
-          <Avatar user={message.author} />
+        return <div key={message._id}>
+          {dayChanged && <div className="thread-divider">{dateLabel(message.createdAt)}</div>}
+          {message._id === firstUnread && <div className="thread-divider unread-divider">Unread messages</div>}
+          <article className={'message' + (grouped ? ' grouped-message' : '') + (message.announcement ? ' announcement' : '')}>
+          <div className="message-avatar">{!grouped && <Avatar user={message.author} />}</div>
           <div className="message-main">
             <div className="line message-meta"><strong>{message.author?.name || 'Former member'}</strong><time dateTime={message.createdAt}>{time(message.createdAt)}</time>
               {message.editedAt && <span>Edited</span>}{message.pinned && <span>Pinned</span>}{message.announcement && <span>Announcement</span>}{message.forwarded && <span>Forwarded</span>}</div>
-            {message.replyTo && <blockquote>{original?.body?.slice(0, 120) || 'Earlier message'}</blockquote>}
-            <p className={message.deletedAt ? 'muted' : ''}>{message.deletedAt ? 'Message deleted' : <RichMessage text={readable(message.body, current)} />}</p>
+            {message.replyTo && <blockquote>{original?.body ? <RichMessage text={original.body.slice(0, 120)} members={current?.members} /> : 'Earlier message'}</blockquote>}
+            <p className={message.deletedAt ? 'muted' : ''}>{message.deletedAt ? 'Message deleted' : <RichMessage text={message.body} members={current?.members} />}</p>
             {!message.deletedAt && message.attachments.map((file) => file && <FileItem key={file._id} file={file} />)}
-            {!message.deletedAt && <div className="message-actions line">
-              <button onClick={() => { setEdit(null); setReply(message) }}>Reply</button>{message.body && <button onClick={() => setForwarding(message)}>Forward</button>}
-              <button onClick={() => modify(message, { pinned: !message.pinned })}>{message.pinned ? 'Unpin' : 'Pin'}</button>
-              {message.author?._id === user.id && <>
-                <button onClick={() => { setEdit(message); setReply(null); setBody(message.body) }}>Edit</button>
-                <button onClick={() => { if (window.confirm('Delete this message?')) void modify(message, { remove: true }) }}>Delete</button>
-              </>}
-              <button onClick={() => {
-                const reason = window.prompt('Why are you reporting this message?')?.trim()
-                if (reason) void act(() => api.post('/reports', { message: message._id, reason }), 'Report sent')
-              }}>Report</button>
-              {emojis.map((emoji, index) => <button key={emoji} aria-label={'React ' + emoji} aria-pressed={message.reactions?.[index]?.includes(user.id) || false}
-                onClick={() => modify(message, { emoji })}>{emoji}{message.reactions?.[index]?.length ? ' ' + message.reactions[index].length : ''}</button>)}
-            </div>}
+            {!message.deletedAt && <>
+              <MessageActions emojis={reactions} react={(emoji) => modify(message, { emoji })} actions={[
+                ['Reply', Reply, () => { setEdit(null); setReply(message); editor.current.focus() }],
+                message.body && ['Forward', Forward, () => setForwarding(message)],
+                message.body && ['Copy message', Copy, () => void act(() => navigator.clipboard.writeText(readDraft(message.body, current?.members).body), 'Message copied')],
+                [message.pinned ? 'Unpin' : 'Pin', message.pinned ? PinOff : Pin, () => modify(message, { pinned: !message.pinned })],
+                message.author?._id === user.id && ['Edit', Pencil, () => { setEdit(message); setReply(null); mentions.load(message.body); editor.current.focus() }],
+                message.author?._id === user.id && ['Delete', Trash2, () => { if (window.confirm('Delete this message?')) void modify(message, { remove: true }) }],
+                ['Report', Flag, () => {
+                  const reason = window.prompt('Why are you reporting this message?')?.trim()
+                  if (reason) void act(() => api.post('/reports', { message: message._id, reason }), 'Report sent')
+                }],
+              ]} />
+              <div className="message-actions line">{reactions.map((emoji, index) => {
+                const people = message.reactions?.[index]
+                if (!people?.length) return null
+                const names = people.map((person) => current?.members.find((member) => member?._id === person)?.name).filter(Boolean)
+                return <button key={emoji} title={names.join(', ')} aria-label={'React ' + emoji + ', ' + people.length + ' reactions'}
+                  aria-pressed={people.includes(user.id)} onClick={() => modify(message, { emoji })}>{emoji} {people.length}</button>
+              })}</div>
+            </>}
             {message.author?._id === user.id && receipts > 0 && <small className="muted">Seen by {receipts}</small>}
           </div>
-        </article>
+        </article></div>
       })}
     </div>
+    {!atBottom && !pinnedOnly && <button className="jump-bottom" type="button" onClick={() => setAtBottom(true)}><ArrowDown size={16} /> Latest messages</button>}
     <form className={'composer stack' + (dragging ? ' dropping' : '')} onSubmit={submit}
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false) }}
@@ -264,39 +342,48 @@ function Thread({ id, current, user, refresh }) {
       </div>}
       {typing && <span className="muted" role="status">{current?.members.find((member) => member?._id === typing.user)?.name || 'Someone'} is typing…</span>}
       {(reply || edit) && <div className="line split"><span>{edit ? 'Editing message' : 'Replying to ' + (reply.author?.name || 'a message')}</span>
-        <button type="button" onClick={() => { setReply(null); if (edit) setBody(''); setEdit(null) }}>Cancel</button></div>}
-      <div className="line composer-row"><textarea ref={editor} aria-label="Message" aria-keyshortcuts="Control+Enter Meta+Enter" onKeyDown={(event) => {
-        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) {
-          event.preventDefault()
-          event.currentTarget.form.requestSubmit()
-        }
-      }} rows={2} value={body} maxLength={4000} placeholder="Write a message" onChange={(event) => {
-        setBody(event.target.value)
-        if (socket?.connected) socket.volatile.emit('typing', id)
-      }} /><button className="primary" aria-label={edit ? 'Save message' : 'Send message'} disabled={sending || (!body.trim() && (!files.length || Boolean(edit)))}><Send size={19} /></button></div>
-      <div className="line">
-        <button type="button" onClick={() => insert('**', '**')}>Bold</button>
-        <button type="button" onClick={() => insert('_', '_')}>Italic</button>
-        <button type="button" onClick={() => insert(String.fromCharCode(96), String.fromCharCode(96))}>Code</button>
-        <details className="emoji-picker"><summary>Emoji</summary><div className="line">{emojis.map((emoji) =>
-          <button key={emoji} type="button" aria-label={'Insert ' + emoji} onClick={() => insert(emoji)}>{emoji}</button>)}</div></details>
+        <button type="button" onClick={() => { setReply(null); if (edit) mentions.load(''); setEdit(null) }}>Cancel</button></div>}
+      <div className="line composer-row">
+        <div className="composer-editor">
+          {mentions.matches.length > 0 && <div id="mention-options" className="mention-options" role="listbox" aria-label="People in this conversation">
+            {mentions.matches.map((member, index) => <div id={'mention-option-' + index} role="option" aria-selected={index === mentions.active}
+              key={member._id} onPointerDown={(event) => event.preventDefault()} onClick={() => mentions.select(member)}><Avatar user={member} />{member.name}</div>)}
+          </div>}
+          <textarea ref={editor} aria-label="Message" aria-keyshortcuts="Enter Shift+Enter" aria-autocomplete="list"
+            aria-controls={mentions.matches.length ? 'mention-options' : undefined}
+            aria-activedescendant={mentions.matches.length ? 'mention-option-' + mentions.active : undefined}
+            onBlur={mentions.close} onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || mentions.handleKey(event)) return
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault()
+                event.currentTarget.form.requestSubmit()
+              }
+            }} rows={2} value={body} maxLength={4000} placeholder="Write a message" onChange={(event) => {
+              mentions.change(event.target.value, event.target.selectionStart, !event.nativeEvent.isComposing)
+              if (socket?.connected) socket.volatile.emit('typing', id)
+            }} />
+        </div>
+        <button className="primary" aria-label={edit ? 'Save message' : 'Send message'} disabled={sending || (!body.trim() && (!files.length || Boolean(edit)))}><Send size={19} /></button>
+      </div>
+      <div className="line composer-controls">
+        <button type="button" title="Bold" aria-label="Bold" onClick={() => insert('**', '**')}><Bold size={16} /></button>
+        <button type="button" title="Italic" aria-label="Italic" onClick={() => insert('_', '_')}><Italic size={16} /></button>
+        <button type="button" title="Code" aria-label="Code" onClick={() => insert(String.fromCharCode(96), String.fromCharCode(96))}><Code size={16} /></button>
+        <details className="emoji-picker"><summary title="Insert emoji" aria-label="Insert emoji"><Smile size={17} /></summary><div className="line">{reactions.map((emoji) =>
+          <button key={emoji} type="button" aria-label={'Insert ' + emoji} onClick={(event) => { event.currentTarget.closest('details').open = false; insert(emoji) }}>{emoji}</button>)}</div></details>
         {!edit && <VoiceButton onFile={(file) => addFiles([file])} disabled={sending || files.length >= 5} />}
-        {!edit && <label className="line">Attach files<input className="attach-input" type="file" multiple
+        {!edit && <label className="attachment-control" title="Attach files"><Paperclip size={17} /><input className="attach-input" type="file" multiple
+          aria-label="Attach files" disabled={sending || files.length >= 5}
           accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.docx,.xlsx,.pptx" onChange={(event) => {
             addFiles([...event.target.files])
             event.target.value = ''
           }} /></label>}
-        {!edit && files.length > 0 && <span className="line">{files.map((file) => file.name).join(', ')} <button type="button" onClick={() => setFiles([])}>Clear attachments</button></span>}
         {current?.kind === 'channel' && !edit && <label className="line"><input type="checkbox" checked={announcement} onChange={(event) => setAnnouncement(event.target.checked)} /> Announcement</label>}
-        {current?.members.filter((member) => member?._id !== user.id).length > 0 && <label className="line">Mention
-          <select value="" onChange={(event) => { if (event.target.value) setBody((value) => (value + ' @{' + event.target.value + '} ').slice(0, 4000)) }}>
-            <option value="">Choose a person</option>{current.members.filter((member) => member?._id !== user.id).map((member) => <option key={member._id} value={member._id}>{member.name}</option>)}
-          </select></label>}
       </div>
+      {!edit && files.length > 0 && <ul className="attachment-previews line">{files.map((file, index) =>
+        <li className="line" key={index}><Paperclip size={14} /><span>{file.name}</span>
+          <button type="button" aria-label={'Remove ' + file.name} disabled={sending}
+            onClick={() => setFiles((items) => items.filter((_, position) => position !== index))}><X size={14} /></button></li>)}</ul>}
     </form>
   </section>
-}
-
-function readable(body, current) {
-  return body.replace(/@\{([a-f\d]{24})\}/gi, (_match, id) => '@' + (current?.members.find((member) => member?._id === id)?.name || 'member'))
 }

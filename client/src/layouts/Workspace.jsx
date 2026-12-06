@@ -1,3 +1,4 @@
+import { badgeText, useUnread } from '../hooks/useUnread.js'
 import { WorkspaceError } from '../components/WorkspaceError.jsx'
 import { useNotificationSound } from '../hooks/useNotificationSound.js'
 import { useLoad } from '../hooks/useLoad.js'
@@ -5,7 +6,7 @@ import { useConnection, useEvent } from '../context/realtime.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { AudioLines, Bell, CalendarDays, Files, MessagesSquare, Search, Settings, Shield, Users, Video } from 'lucide-react'
+import { Bell, CalendarDays, Files, MessagesSquare, Search, Settings, Shield, Users, Video } from 'lucide-react'
 import { api, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
 import { useFeedback } from '../context/feedback.jsx'
@@ -25,7 +26,7 @@ export function Workspace() {
   const [query, setQuery] = useState('')
   const search = useRef(null)
   const [onboarding, showOnboarding] = useState(false)
-  useNotificationSound(user.notifications && user.status !== 'Do Not Disturb' ? user.sound : 'off')
+  useNotificationSound(user, location.pathname, navigate)
   useEffect(() => {
     const handler = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyK') {
@@ -41,9 +42,11 @@ export function Workspace() {
     return () => window.removeEventListener('keydown', handler)
   }, [])
   const connection = useConnection()
+  const unread = useUnread()
   const activity = useLoad('/activity/unread')
   useEvent('activity', activity.reload)
   useEvent('connect', activity.reload)
+  const counts = { Chat: unread?.chat, Teams: unread?.teams, Activity: activity.data?.unread }
   const nav = user.role === 'admin' ? [...destinations, ['/admin', 'Admin', Shield]] : destinations
 
   async function logout() {
@@ -56,7 +59,7 @@ export function Workspace() {
   return <div className="workspace" data-theme={user.theme}>
     <a className="skip" href="#content">Skip to content</a>
     <header className="topbar">
-      <Link to="/" className="wordmark"><AudioLines aria-hidden="true" /> Relay</Link>
+      <Link to="/" className="wordmark"><img className="relay-mark" src="/relay.svg" width="32" height="32" alt="" /> Relay</Link>
       <form className="search" role="search" onSubmit={(event) => {
         event.preventDefault()
         if (query.trim()) navigate('/search?q=' + encodeURIComponent(query.trim()))
@@ -75,14 +78,14 @@ export function Workspace() {
       </details>
     </header>
     <nav className="rail" aria-label="Workspace">
-      {nav.map(([path, label, Icon]) => <NavLink key={path} to={path} end={path === '/'}><Icon size={21} />{label}{label === 'Activity' && activity.data?.unread > 0 && <span className="rail-count" aria-label={activity.data.unread + ' unread'}>{Math.min(activity.data.unread, 99)}</span>}</NavLink>)}
+      {nav.map(([path, label, Icon]) => <NavLink key={path} to={path} aria-label={label} aria-description={counts[label] > 0 ? counts[label] + ' unread' : undefined} end={path === '/'}><Icon size={21} />{label}{counts[label] > 0 && <span className="rail-count" aria-hidden="true">{badgeText(counts[label])}</span>}</NavLink>)}
     </nav>
     <main id="content" className="content" tabIndex={-1}>
       {(!user.onboarded || onboarding) && <details className="onboarding" open={onboarding}>
         <summary>Getting started with Relay</summary>
         <div className="stack">
           <div className="line"><Link to="/">Start a chat</Link><Link to="/teams">Browse teams</Link><Link to="/settings">Set your availability</Link></div>
-          <p>Use Ctrl+Shift+K or Command+Shift+K to focus workspace search. Ctrl+Enter or Command+Enter sends a chat draft. Escape closes a focused menu.</p>
+          <p>Use Ctrl+Shift+K or Command+Shift+K to focus workspace search. Enter sends a chat draft. Shift+Enter starts a new line. Escape closes a focused menu.</p>
           <button onClick={async () => {
             const response = await act(() => api.patch('/auth/me', { onboarded: true }))
             if (response) { dispatch(setUser(response.data)); showOnboarding(false) }

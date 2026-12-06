@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { AudioLines, CalendarDays, Eye, EyeOff, MessagesSquare, Video } from 'lucide-react'
+import { CalendarDays, Eye, EyeOff, MessagesSquare, Video } from 'lucide-react'
 import { api, errorText, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
 
@@ -42,7 +42,7 @@ export function AuthPage({ mode }) {
   return <main className="auth-page">
     <div className="auth-frame">
     <aside className="auth-intro" aria-label="Relay workspace">
-      <div className="wordmark"><AudioLines aria-hidden="true" /> Relay</div>
+      <div className="wordmark"><img className="relay-mark" src="/relay.svg" width="32" height="32" alt="" /> Relay</div>
       <div><h2>Work together in Relay</h2>
         <ul className="stack"><li><MessagesSquare size={20} aria-hidden="true" /> Conversations and channels</li>
           <li><Video size={20} aria-hidden="true" /> Audio, video, and screen sharing</li>
@@ -50,7 +50,7 @@ export function AuthPage({ mode }) {
       </div>
     </aside>
     <section className="auth-card" aria-labelledby="auth-title">
-      <div className="wordmark"><AudioLines aria-hidden="true" /> Relay</div>
+      <div className="wordmark"><img className="relay-mark" src="/relay.svg" width="32" height="32" alt="" /> Relay</div>
       <h1 id="auth-title">{labels[mode]}</h1>
       <form className="stack" onSubmit={submit}>
         {mode === 'register' && <label>Name<input name="name" autoComplete="name" required maxLength={80} /></label>}

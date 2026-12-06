@@ -6,7 +6,7 @@ import { HttpError, id, parse, text } from '../middleware/http.js'
 import { activeUsers, cardFields, conversationAccess, conversationAudience, conversationFilter, same, searchTerm } from '../services/access.js'
 import { notify } from '../services/activity.js'
 
-const emojis = ['👍', '❤️', '😂', '🎉', '👀']
+const emojis = ['👍', '❤️', '😂', '🎉', '👀', '🔥', '🙌', '😢', '👏']
 const inboxPath = (conversation) => '/chat/' + conversation.id
 const shape = (query) => query.populate('author', cardFields).populate('attachments', 'name size mime')
 
@@ -18,6 +18,28 @@ export function chatRoutes(events) {
       ...(pattern && { $or: [{ name: { $regex: pattern, $options: 'i' } }, { email: { $regex: pattern, $options: 'i' } }] }),
     }).select(cardFields).sort('name').limit(50)
     res.json(users.map((user) => ({ ...user.toObject(), online: events.online(user.id) })))
+  })
+
+  router.get('/conversations/unread', async (req, res) => {
+    const user = req.user._id
+    const rows = await Conversation.aggregate([
+      { $match: await conversationFilter(user) },
+      { $lookup: {
+        from: Message.collection.name,
+        localField: '_id', foreignField: 'conversation',
+        let: { readAt: { $ifNull: ['$reads.' + user, new Date(0)] } },
+        pipeline: [
+          { $match: { author: { $ne: user }, deletedAt: null, $expr: { $gt: ['$createdAt', '$$readAt'] } } },
+          { $count: 'total' },
+        ],
+        as: 'unread',
+      } },
+      { $unwind: '$unread' },
+      { $group: { _id: '$kind', total: { $sum: '$unread.total' } } },
+    ])
+    const teams = rows.find((row) => row._id === 'channel')?.total || 0
+    const total = rows.reduce((sum, row) => sum + row.total, 0)
+    res.json({ total, chat: total - teams, teams })
   })
 
   router.get('/conversations', async (req, res) => {
@@ -32,6 +54,13 @@ export function chatRoutes(events) {
       { $addFields: { pinned: { $in: [user, { $ifNull: ['$pinnedBy', []] }] } } },
       { $sort: { pinned: -1, updatedAt: -1 } },
       { $limit: 100 },
+      { $lookup: {
+        from: Message.collection.name, localField: '_id', foreignField: 'conversation',
+        pipeline: [{ $match: { deletedAt: null } }, { $sort: { _id: -1 } }, { $limit: 1 },
+          { $project: { body: 1, createdAt: 1 } }],
+        as: 'latest',
+      } },
+      { $set: { latest: { $first: '$latest' } } },
     ])
     await Conversation.populate(conversations, { path: 'members', select: cardFields })
     const counts = conversations.length ? await Message.aggregate([
@@ -78,10 +107,10 @@ export function chatRoutes(events) {
   })
 
   router.patch('/conversations/:conversationId/preferences', async (req, res) => {
-    const fields = parse(z.object({ pinned: z.boolean().optional(), archived: z.boolean().optional() }).strict()
+    const fields = parse(z.object({ pinned: z.boolean().optional(), archived: z.boolean().optional(), muted: z.boolean().optional() }).strict()
       .refine((value) => Object.keys(value).length > 0), req.body)
     const update = {}
-    for (const [field, key] of [['pinned', 'pinnedBy'], ['archived', 'archivedBy']]) {
+    for (const [field, key] of [['pinned', 'pinnedBy'], ['archived', 'archivedBy'], ['muted', 'mutedBy']]) {
       if (fields[field] === undefined) continue
       const op = fields[field] ? '$addToSet' : '$pull'
       update[op] = { ...update[op], [key]: req.user._id }
@@ -135,11 +164,11 @@ export function chatRoutes(events) {
         throw new HttpError(403, 'Only team managers can post announcements')
       }
     }
+    const audience = await conversationAudience(req.conversation)
+    const mentions = validateMentions(input.body, audience)
     const message = await Message.create({ ...input, conversation: req.conversation.id, author: req.user.id })
     await Conversation.updateOne({ _id: req.conversation.id }, { $set: { updatedAt: new Date() } })
-    const audience = await conversationAudience(req.conversation)
-    events.publish(audience, 'message', { id: req.conversation.id })
-    const mentions = new Set([...input.body.matchAll(/@\{([a-f\d]{24})\}/gi)].map((match) => match[1].toLowerCase()))
+    publishNew(events, req, audience, message)
     const others = audience.filter((user) => !same(user, req.user.id))
     const target = inboxPath(req.conversation)
     await Promise.all([
@@ -158,7 +187,7 @@ export function chatRoutes(events) {
     const copy = await Message.create({ body, forwarded: true, author: req.user.id, conversation: req.conversation.id })
     await Conversation.updateOne({ _id: req.conversation.id }, { $set: { updatedAt: new Date() } })
     const audience = await conversationAudience(req.conversation)
-    events.publish(audience, 'message', { id: req.conversation.id })
+    publishNew(events, req, audience, copy)
     await notify(events, audience.filter((user) => !same(user, req.user.id)), 'message',
       req.user.name + ' forwarded a message', inboxPath(req.conversation)).catch(console.error)
     res.status(201).json(await shape(Message.findById(copy.id)))
@@ -172,8 +201,14 @@ export function chatRoutes(events) {
     const message = await Message.findOne(filter)
     if (!message) throw new HttpError(404, 'Message not found')
     const update = {}
+    let newMentions = []
     if (input.body || input.remove) {
       if (!same(message.author, req.user.id)) throw new HttpError(403, 'Only the author may change this message')
+      if (input.body) {
+        const previous = mentionIds(message.body)
+        newMentions = [...validateMentions(input.body, await conversationAudience(req.conversation))]
+          .filter((user) => user !== req.user.id && !previous.has(user))
+      }
       update.$set = input.remove ? { deletedAt: new Date(), body: '', attachments: [], pinned: false, reactions: {} } : { body: input.body, editedAt: new Date() }
     } else if (input.pinned !== undefined) update.$set = { pinned: input.pinned }
     else if (input.emoji) {
@@ -182,7 +217,8 @@ export function chatRoutes(events) {
     } else throw new HttpError(400, 'No change supplied')
     const changed = await shape(Message.findOneAndUpdate(filter, update, { returnDocument: 'after' }))
     if (!changed) throw new HttpError(404, 'Message not found')
-    events.publish(await conversationAudience(req.conversation), 'message', { id: req.conversation.id })
+    events.publish(await conversationAudience(req.conversation), 'message', { id: req.conversation.id, unreadChanged: Boolean(input.remove) })
+    if (newMentions.length) await notify(events, newMentions, 'mention', req.user.name + ' mentioned you', inboxPath(req.conversation)).catch(console.error)
     res.json(changed)
   })
 
@@ -214,6 +250,25 @@ function includesReaction(message, index, userId) {
 
 
 function summary(conversation, user, unread) {
-  const { pinnedBy = [], archivedBy = [], ...fields } = conversation
-  return { ...fields, pinned: pinnedBy.some((id) => same(id, user)), archived: archivedBy.some((id) => same(id, user)), unread }
+  const { pinnedBy = [], archivedBy = [], mutedBy = [], ...fields } = conversation
+  return { ...fields, pinned: pinnedBy.some((id) => same(id, user)), archived: archivedBy.some((id) => same(id, user)), muted: mutedBy.some((id) => same(id, user)), unread }
+}
+function mentionIds(body) {
+  return new Set([...body.matchAll(/@\{([a-f\d]{24})\}/gi)].map((match) => match[1].toLowerCase()))
+}
+
+function validateMentions(body, audience) {
+  const mentions = mentionIds(body)
+  const allowed = new Set(audience.map(String))
+  if ([...mentions].some((user) => !allowed.has(user))) throw new HttpError(400, 'Mentioned people must belong to this conversation')
+  return mentions
+}
+
+function publishNew(events, req, audience, message) {
+  events.publish(audience, 'message', { id: req.conversation.id })
+  const recipients = audience.filter((user) => !same(user, req.user.id) && !req.conversation.mutedBy.some((id) => same(id, user)))
+  events.publish(recipients, 'new-message', {
+    id: req.conversation.id, message: message.id, sender: req.user.name,
+    preview: message.body.replace(/@\{[a-f\d]{24}\}/gi, '@member').slice(0, 120),
+  })
 }

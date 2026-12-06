@@ -1,3 +1,4 @@
+import { desktopKey } from '../hooks/useNotificationSound.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { Avatar } from '../components/Avatar.jsx'
@@ -33,6 +34,25 @@ export function Settings() {
       }}>
         <label>Name<input name="name" required maxLength={80} defaultValue={user.name} /></label>
         <label>Custom status<input name="statusMessage" maxLength={120} placeholder="What should people know?" defaultValue={user.statusMessage} /></label>
+        <label>Desktop notifications
+          <select defaultValue={localStorage.getItem(desktopKey(user.id)) || ''} onChange={async (event) => {
+            const control = event.currentTarget
+            const choice = control.value
+            if (!choice) {
+              localStorage.removeItem(desktopKey(user.id))
+              return
+            }
+            const permission = window.Notification?.permission === 'default'
+              ? await Notification.requestPermission() : window.Notification?.permission
+            if (permission === 'granted') localStorage.setItem(desktopKey(user.id), choice)
+            else {
+              control.value = ''
+              localStorage.removeItem(desktopKey(user.id))
+            }
+          }}>
+            <option value="">Off</option><option value="sender">Sender only</option><option value="preview">Sender and preview</option>
+          </select>
+        </label>
         <label>Notification sound<select name="sound" defaultValue={user.sound || 'off'}><option value="off">Off</option><option value="soft">Soft</option><option value="chime">Chime</option></select></label>
         <label>Availability<select name="status" defaultValue={user.status}>
           {['Available', 'Busy', 'Away', 'Do Not Disturb'].map((status) => <option key={status}>{status}</option>)}

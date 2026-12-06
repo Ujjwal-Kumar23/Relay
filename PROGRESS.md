@@ -111,3 +111,14 @@
 - Production smoke checks passed for registration, sign-in, direct and group chat, activity notifications, authorized attachment uploads and downloads, nonmember denial, HTTPS and secure WebSockets. Two browser sessions received audio and video on the same network, and the remote browser decoded the shared native tab.
 - Cloudinary and TURN are awaiting provider configuration. Attachments currently use MongoDB and calls use STUN. Cross-network TURN relay and production email were not exercised. Email is deferred until a verified sending domain is available.
 - GitHub Actions passed for deployment source commit d51027e. No paid resources were purchased.
+
+
+## Chat upgrade
+
+- Added a scalable dark-green and mint Relay mark and a dynamic favicon with local unread totals.
+- Added server-backed unread totals, foreground read handling, chat previews and personal conversation mute preferences.
+- Added inline member mentions, safe linked URLs, floating message actions and reactions, and a compact composer with removable attachment previews.
+- Added permission-based desktop alerts with preview controls and cross-tab deduplication for message alerts.
+- Passed lint, the production build, and all 18 backend tests against isolated local MongoDB, including Socket.io integration.
+- Passed the multi-user desktop and mobile workspace regression in Edge and Chrome, including background-tab read handling, cross-tab title and favicon updates, mentions, links, calls and screen sharing.
+- Captured updated sign-in, desktop chat, message actions and mobile dark-mode screenshots. Native desktop notification display, audible playback and Firefox remain unverified.

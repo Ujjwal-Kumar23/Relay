@@ -13,7 +13,7 @@ export async function notify(events, users, kind, text, target, dedupe) {
       const result = await Notification.updateOne({ dedupe: record.dedupe }, { $setOnInsert: record }, { upsert: true })
       if (!result.upsertedCount) continue
     } else await Notification.create(record)
-    events.publish([user], 'activity', { sound: true })
+    events.publish([user], 'activity', { sound: !['message', 'mention'].includes(kind) })
     if (events.email && emailNotifications && emailVerifiedAt && ['mention', 'team', 'meeting', 'reminder'].includes(kind)) {
       void events.email(email, record.text, target).catch((error) => console.error('Notification email failed:', error.code ?? error.name))
     }
