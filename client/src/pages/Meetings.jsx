@@ -16,6 +16,7 @@ export const meetingTime = (value) => new Date(value).toLocaleString(undefined, 
 export function IncomingCall() {
   const [call, setCall] = useState(null)
   useEvent('incoming-call', setCall)
+  useEvent('call-dismissed', ({ id }) => setCall((current) => current?.id === id ? null : current))
   useEffect(() => {
     if (!call) return
     const timer = setTimeout(() => setCall(null), 35_000)
@@ -23,7 +24,7 @@ export function IncomingCall() {
   }, [call])
   if (!call) return null
   return <aside className="incoming-call stack" aria-label="Incoming call"><div className="line" role="status"><span className="call-symbol"><PhoneIncoming size={22} /></span><div><strong>{call.caller} is calling</strong><p>{call.title}</p></div></div>
-    <div className="line"><Link className="primary" to={'/meetings/' + call.id} onClick={() => setCall(null)}>Open call</Link><button onClick={() => setCall(null)}>Dismiss</button></div></aside>
+    <div className="line"><Link className="primary" to={'/meetings/' + call.id} onClick={() => setCall(null)}>Open call</Link><button onClick={() => { setCall(null); void api.post('/meetings/' + call.id + '/dismiss-call').catch(() => {}) }}>Dismiss</button></div></aside>
 }
 
 export function Meetings() {

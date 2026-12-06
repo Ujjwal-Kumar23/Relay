@@ -15,7 +15,7 @@ export function People({ selected, onChange, roster, legend = 'People' }) {
       {people.map((user) => <label key={user._id} className="line">
         <input type="checkbox" checked={selected.includes(user._id)} onChange={(event) => onChange(event.target.checked
           ? [...selected, user._id] : selected.filter((id) => id !== user._id))} />
-        <Avatar user={user} />{user.name}{user.online && <span className="muted">Online</span>}
+        <Avatar user={user} presence />{user.name}
       </label>)}
       {!result.loading && people.length === 0 && <p className="muted">No people found</p>}
     </div>

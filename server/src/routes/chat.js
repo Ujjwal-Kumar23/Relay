@@ -142,7 +142,7 @@ export function chatRoutes(events) {
     const result = await Conversation.updateOne({ _id: req.conversation.id }, {
       $max: { ['reads.' + req.user.id]: message.createdAt },
     }, { timestamps: false })
-    if (result.modifiedCount) events.publish(await conversationAudience(req.conversation), 'read', { id: req.conversation.id, user: req.user.id })
+    if (result.modifiedCount) events.publish(await conversationAudience(req.conversation), 'read', { id: req.conversation.id, user: req.user.id, message: message.id, at: message.createdAt })
     res.sendStatus(204)
   })
 
@@ -266,10 +266,14 @@ function validateMentions(body, audience) {
 }
 
 function publishNew(events, req, audience, message) {
-  events.publish(audience, 'message', { id: req.conversation.id })
+  events.publish(audience, 'message', { id: req.conversation.id, author: req.user.id })
   const recipients = audience.filter((user) => !same(user, req.user.id) && !req.conversation.mutedBy.some((id) => same(id, user)))
-  events.publish(recipients, 'new-message', {
+  const mentions = mentionIds(message.body)
+  const payload = {
     id: req.conversation.id, message: message.id, sender: req.user.name,
+    kind: req.conversation.kind, title: req.conversation.title, at: message.createdAt,
     preview: message.body.replace(/@\{[a-f\d]{24}\}/gi, '@member').slice(0, 120),
-  })
+  }
+  events.publish(recipients.filter((user) => !mentions.has(String(user))), 'new-message', payload)
+  events.publish(recipients.filter((user) => mentions.has(String(user))), 'new-message', { ...payload, mention: true })
 }

@@ -131,3 +131,10 @@
 - Production deletion remains disabled pending approval. Scheduled events, older unclassified calls, permanent workspace data and moderation logs are retained.
 
 - Added active retention verification logs with actual TTL definitions and cleanup counts. Open clients refresh their retention policy and cached content on reconnection and retention events.
+
+
+## Presence and desktop notifications
+
+- Added authenticated presence snapshots, multi-session presence, and conversation-scoped typing with explicit stop and inactivity expiry.
+- Added the compact green permission banner, persistent per-browser notification controls, and a real service-worker notification path.
+- Added notification categories, background-tab deduplication, call alert dismissal and click routing. Preserved unread counters and 24-hour retention.

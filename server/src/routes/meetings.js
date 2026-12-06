@@ -38,9 +38,14 @@ export function meetingRoutes(events, iceServers) {
     const meeting = await Meeting.create({ ...fields, instant: !req.body.startsAt, owner: req.user.id })
     const others = fields.participants.filter((user) => !same(user, req.user.id))
     events.publish(fields.participants, 'meeting', { id: meeting.id })
-    if (!req.body.startsAt) events.publish(others, 'incoming-call', { id: meeting.id, title: meeting.title, caller: req.user.name })
-    await notify(events, others, 'meeting', req.user.name + ' invited you to ' + meeting.title, '/meetings/' + meeting.id).catch(console.error)
+    if (!req.body.startsAt) events.publish(others, 'incoming-call', { id: meeting.id, title: meeting.title, caller: req.user.name, video: meeting.video, at: meeting.createdAt })
+    await notify(events, others, 'meeting', req.user.name + ' invited you to ' + meeting.title, '/meetings/' + meeting.id, undefined, !req.body.startsAt).catch(console.error)
     res.status(201).json(meeting)
+  })
+  router.post('/meetings/:meetingId/dismiss-call', async (req, res) => {
+    const meeting = await meetingAccess(parse(id, req.params.meetingId), req.user.id)
+    events.publish([req.user.id], 'call-dismissed', { id: meeting.id })
+    res.sendStatus(204)
   })
   router.patch('/meetings/:meetingId', async (req, res) => {
     const meeting = await meetingAccess(parse(id, req.params.meetingId), req.user.id)
@@ -49,6 +54,7 @@ export function meetingRoutes(events, iceServers) {
     const previous = meeting.participants.map(String)
     const cancelled = req.body?.cancelled === true
     if (cancelled) {
+      events.publish(meeting.participants, 'call-dismissed', { id: meeting.id })
       meeting.cancelled = true
       meeting.reminderAt = undefined
     } else {

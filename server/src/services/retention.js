@@ -121,7 +121,7 @@ export function startRetention(config, storage, events, { report = false } = {})
   const tick = async () => {
     if (busy) return
     busy = true
-    events.reconcileRetention()
+    events.reconcileRetention(retentionCutoff(config))
     try {
       if (!indexed) {
         await configureRetentionIndexes(config)

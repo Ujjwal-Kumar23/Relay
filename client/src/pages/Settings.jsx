@@ -1,7 +1,8 @@
 import { useLoad } from '../hooks/useLoad.js'
-import { desktopKey } from '../hooks/useNotificationSound.js'
+import { NotificationSettings } from '../components/NotificationSettings.jsx'
+import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Avatar } from '../components/Avatar.jsx'
 import { useFeedback } from '../context/feedback.jsx'
 import { api, setToken } from '../services/api.js'
@@ -12,6 +13,8 @@ export function Settings() {
   const user = useSelector((state) => state.account.user)
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const { hash } = useLocation()
+  useEffect(() => { if (hash === '#notifications') document.getElementById('notifications')?.scrollIntoView() }, [hash])
   const act = useFeedback()
 
   return <section className="page">
@@ -30,32 +33,12 @@ export function Settings() {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
         const response = await act(() => api.patch('/auth/me', {
-          name: form.get('name'), statusMessage: form.get('statusMessage'), sound: form.get('sound'), status: form.get('status'), theme: form.get('theme'), notifications: form.has('notifications'), emailNotifications: form.has('emailNotifications'),
+          name: form.get('name'), statusMessage: form.get('statusMessage'), status: form.get('status'), theme: form.get('theme'), notifications: form.has('notifications'), emailNotifications: form.has('emailNotifications'),
         }), 'Preferences saved')
         if (response) dispatch(setUser(response.data))
       }}>
         <label>Name<input name="name" required maxLength={80} defaultValue={user.name} /></label>
         <label>Custom status<input name="statusMessage" maxLength={120} placeholder="What should people know?" defaultValue={user.statusMessage} /></label>
-        <label>Desktop notifications
-          <select defaultValue={localStorage.getItem(desktopKey(user.id)) || ''} onChange={async (event) => {
-            const control = event.currentTarget
-            const choice = control.value
-            if (!choice) {
-              localStorage.removeItem(desktopKey(user.id))
-              return
-            }
-            const permission = window.Notification?.permission === 'default'
-              ? await Notification.requestPermission() : window.Notification?.permission
-            if (permission === 'granted') localStorage.setItem(desktopKey(user.id), choice)
-            else {
-              control.value = ''
-              localStorage.removeItem(desktopKey(user.id))
-            }
-          }}>
-            <option value="">Off</option><option value="sender">Sender only</option><option value="preview">Sender and preview</option>
-          </select>
-        </label>
-        <label>Notification sound<select name="sound" defaultValue={user.sound || 'off'}><option value="off">Off</option><option value="soft">Soft</option><option value="chime">Chime</option></select></label>
         <label>Availability<select name="status" defaultValue={user.status}>
           {['Available', 'Busy', 'Away', 'Do Not Disturb'].map((status) => <option key={status}>{status}</option>)}
         </select></label>
@@ -66,6 +49,7 @@ export function Settings() {
         <button className="primary">Save preferences</button>
       </form>
     </div>
+    <NotificationSettings user={user} />
     <section className="card stack settings-card">
       <h2>Data retention</h2>
       <p>{retention?.enabled

@@ -181,7 +181,7 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   const chat = new URL(alex.url()).pathname
   await jordan.getByRole('link', { name: /Alex/ }).click()
   await jordan.waitForURL('**/chat/*')
-  await alex.locator('.thread-header').getByText('Available', { exact: true }).waitFor()
+  await alex.locator('.thread-header').getByText('Online', { exact: true }).waitFor()
   const alexSocket = () => [...io.sockets.sockets.values()].find((socket) => socket.data.name === 'Alex')
   await alex.getByLabel('Message', { exact: true }).fill('Retained while offline')
   await desktop.setOffline(true)
@@ -192,7 +192,7 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await alex.locator('.connection-banner').waitFor({ state: 'hidden' })
   await alex.getByLabel('Message', { exact: true }).fill('Hello from the live Relay workspace')
   await alex.getByLabel('Message', { exact: true }).press('Space')
-  await jordan.getByText('Alex is typing…').waitFor()
+  await jordan.locator('.chat-presence').getByText(/^Typing/).waitFor()
   await alex.getByRole('button', { name: 'Send message' }).click()
   await jordan.locator('.message-list').getByText('Hello from the live Relay workspace', { exact: true }).waitFor()
   await jordan.bringToFront()
@@ -459,7 +459,7 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await alex.getByRole('searchbox', { name: 'Search workspace' }).press('Enter')
   await alex.getByRole('link', { name: /Hello from the live Relay workspace/ }).and(alex.locator('a[href=' + JSON.stringify(chat) + ']')).waitFor()
   await alex.goto(base + chat)
-  await alex.locator('.thread-header').getByText('Available', { exact: true }).waitFor()
+  await alex.locator('.thread-header').getByText('Online', { exact: true }).waitFor()
   for (const [path, heading] of [['/calendar', 'Calendar'], ['/meetings', 'Meetings'], ['/files', 'Files'], ['/settings', 'Settings']]) {
     await jordan.goto(base + path)
     await jordan.getByRole('heading', { name: heading, exact: true }).waitFor()

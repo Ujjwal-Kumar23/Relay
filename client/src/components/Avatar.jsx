@@ -1,7 +1,9 @@
+import { usePresence } from '../context/realtime.jsx'
 import { useEffect, useState } from 'react'
 import { api } from '../services/api.js'
 
-export function Avatar({ user }) {
+export function Avatar({ user, presence = false }) {
+  const online = usePresence(user?._id || user?.id)
   const [image, setImage] = useState(null)
   useEffect(() => {
     if (!user?.avatar) return
@@ -18,5 +20,9 @@ export function Avatar({ user }) {
     }
   }, [user?.avatar])
   const initials = user?.name?.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('') || 'R'
-  return <span className="avatar" aria-hidden="true">{image && image.path === user?.avatar ? <img alt="" src={image.url} /> : initials}</span>
+  const avatar = <span className="avatar" aria-hidden="true">{image && image.path === user?.avatar ? <img alt="" src={image.url} /> : initials}</span>
+  if (!presence || online === null) return avatar
+  return <span className="presence-avatar" role="img" aria-label={online ? 'Online' : 'Offline'}>
+    {avatar}<span className={'presence-dot' + (online ? ' online' : '')} />
+  </span>
 }

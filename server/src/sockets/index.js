@@ -14,7 +14,7 @@ export function createRealtime({ auth, origin }) {
     publish(users, event, payload) {
       if (users.length) io?.to(users.map(room)).emit(event, payload)
     },
-    reconcileRetention() { io?.emit('retention') },
+    reconcileRetention(cutoff) { io?.emit('retention', cutoff) },
     restrictMeeting(id, users) { meetings?.restrict(id, users) },
     disconnect(user, session) { io?.in(session ? 'session:' + session : room(user)).disconnectSockets(true) },
     attach(server) {
@@ -41,6 +41,7 @@ export function createRealtime({ auth, origin }) {
         socket.join([room(user), 'session:' + socket.data.session])
         const count = presence.get(user) ?? 0
         presence.set(user, count + 1)
+        socket.emit('presence:snapshot', [...presence.keys()])
         if (count === 0) io.emit('presence', { user, online: true })
         const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.expiresAt - Date.now()))
         socket.use(async (_packet, next) => {
@@ -53,16 +54,31 @@ export function createRealtime({ auth, origin }) {
         })
         meetings.register(socket)
         let lastTyping = 0
+        let typing = null
+        let sequence = 0
+        const stopTyping = () => {
+          sequence++
+          if (!typing) return
+          events.publish(typing.audience, 'typing', { id: typing.id, user, source: socket.id, active: false })
+          typing = null
+        }
+        socket.on('typing:stop', stopTyping)
         socket.on('typing', async (conversationId) => {
           if (!id.safeParse(conversationId).success || Date.now() - lastTyping < 700) return
           lastTyping = Date.now()
+          const request = ++sequence
           try {
             const conversation = await conversationAccess(conversationId, user)
-            events.publish(await conversationAudience(conversation), 'typing', { id: conversation.id, user })
+            const audience = await conversationAudience(conversation)
+            if (!socket.connected || request !== sequence) return
+            if (typing?.id && typing.id !== conversation.id) stopTyping()
+            typing = { audience, id: conversation.id }
+            events.publish(audience, 'typing', { id: conversation.id, user, source: socket.id, active: true })
           } catch { /* Ignore inaccessible conversations. */ }
         })
         socket.on('disconnect', () => {
           clearTimeout(expiry)
+          stopTyping()
           const remaining = (presence.get(user) ?? 1) - 1
           if (remaining) presence.set(user, remaining)
           else {

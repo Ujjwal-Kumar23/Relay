@@ -146,3 +146,14 @@ On phones, the header navigation menu contains workspace sections and unread cou
 See the [data privacy and retention policy](docs/PRIVACY.md) and [deployment guide](docs/DEPLOYMENT.md). Production activation requires approval of a read-only report.
 
 Mobile comparison: [Before](docs/screenshots/chat-mobile-before.png) ? [Updated chat](docs/screenshots/chat-mobile-dark.png) ? [Navigation](docs/screenshots/chat-mobile-navigation.png) ? [Conversation menu](docs/screenshots/chat-mobile-conversation.png) ? [Composer](docs/screenshots/chat-mobile-composer.png)
+
+
+### Presence and desktop notifications
+
+An authenticated live session makes a member online. Relay updates conversation status and typing through Socket.io, and expires typing indicators after about two seconds. Availability and custom status remain separate from connection state.
+
+Use the banner or Settings to grant desktop permission once and enable all alert categories. Settings stores category choices, preview privacy, and sound preferences per account in the current browser profile. Relay keeps unread counts independent of desktop permission and alert muting. The browser may require a click or keypress before playing sounds.
+
+Relay submits desktop alerts to the operating system through the Notifications API and a service worker. A notification can focus its originating tab and open the related chat or meeting. Supported browsers can display call actions. Opening an incoming call leads to the normal join screen so camera and microphone consent stay in the call UI. Relay needs an open signed-in tab with a working connection. OS focus modes and browser suspension can delay or suppress alerts. Relay has no Web Push for a fully closed browser.
+
+[Permission banner](docs/screenshots/notification-banner.png) ? [Notification settings](docs/screenshots/notification-settings.png) ? [Online](docs/screenshots/notification-online.png) ? [Offline](docs/screenshots/notification-offline.png) ? [Typing](docs/screenshots/notification-typing.png)

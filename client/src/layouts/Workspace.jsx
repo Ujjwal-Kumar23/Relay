@@ -1,3 +1,4 @@
+import { NotificationBanner } from '../components/NotificationSettings.jsx'
 import { badgeText, useUnread } from '../hooks/useUnread.js'
 import { WorkspaceError } from '../components/WorkspaceError.jsx'
 import { useNotificationSound } from '../hooks/useNotificationSound.js'
@@ -93,15 +94,16 @@ export function Workspace() {
         <input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" aria-keyshortcuts="Control+Shift+K Meta+Shift+K" aria-label="Search workspace" placeholder="Search workspace" />
       </form>
       <details className="profile">
-        <summary aria-label="Account menu"><Avatar user={user} /><span>{user.name}</span></summary>
+        <summary aria-label="Account menu"><Avatar user={user} presence /><span>{user.name}</span></summary>
         <div className="profile-menu">
-          <div className="line"><Avatar user={user} /><div><strong>{user.name}</strong><p className="muted">{user.status}</p>{user.statusMessage && <p className="muted status-message">{user.statusMessage}</p>}</div></div>
+          <div className="line"><Avatar user={user} presence /><div><strong>{user.name}</strong><p className="muted">{user.status}</p>{user.statusMessage && <p className="muted status-message">{user.statusMessage}</p>}</div></div>
           <Link to="/settings"><Settings size={16} /> Settings</Link>
           <button onClick={(event) => { event.currentTarget.closest('details').open = false; showOnboarding(true) }}>Workspace guide</button>
           <button onClick={logout}>Sign out</button>
         </div>
       </details>
     </header>
+    <NotificationBanner user={user} />
     {navigation()}
     <main id="content" className="content" tabIndex={-1}>
       {(!user.onboarded || onboarding) && <details className="onboarding" open={onboarding}>

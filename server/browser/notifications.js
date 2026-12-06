@@ -1,0 +1,174 @@
+import { test } from 'node:test'
+import { equal, ok } from 'node:assert/strict'
+import { once } from 'node:events'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+import { io } from 'socket.io-client'
+import { fixture } from '../test-support/fixture.js'
+
+test('presence and service-worker notifications in two signed-in tabs', { timeout: 85_000 }, async (context) => {
+  const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
+  const { base, call, io: realtime } = await fixture(context, { frontend })
+  const register = async (name) => (await call('/auth/register', { method: 'POST',
+    body: { name, email: name.toLowerCase() + '@notify.example', password: 'notification-test-password' } })).json()
+  const [sender, reader] = await Promise.all([register('Morgan'), register('Jordan')])
+  const post = async (path, token, body) => {
+    const response = await call(path, { token, body, method: 'POST' })
+    ok(response.ok, path + ' HTTP ' + response.status)
+    return response.status === 204 ? null : response.json()
+  }
+  const conversation = await post('/conversations', sender.token, { members: [reader.user.id] })
+  const path = '/chat/' + conversation._id
+  const browser = await chromium.launch(process.env.RELAY_TEST_BROWSER
+    ? { executablePath: process.env.RELAY_TEST_BROWSER } : { channel: 'msedge' })
+  context.after(() => browser.close())
+  const tabGroup = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  let requests = 0
+  const submitted = []
+  const apiOnly = process.env.RELAY_TEST_NOTIFICATION_API_ONLY === '1'
+  await tabGroup.exposeBinding('recordRelaySubmission', (_source, entry) => submitted.push(entry))
+  await tabGroup.exposeBinding('grantRelayNotification', async () => {
+    requests++
+    await tabGroup.grantPermissions(['notifications'], { origin: base })
+    return 'granted'
+  })
+  await tabGroup.addInitScript(({ token, apiOnly }) => {
+    sessionStorage.setItem('relay.session', token)
+    Notification.requestPermission = () => window.grantRelayNotification()
+    if (!apiOnly) return
+    const ports = new WeakMap()
+    const Channel = MessageChannel
+    window.MessageChannel = class extends Channel {
+      constructor() {
+        super()
+        ports.set(this.port2, this.port1)
+      }
+    }
+    const post = ServiceWorker.prototype.postMessage
+    ServiceWorker.prototype.postMessage = function (message, transfer) {
+      if (message?.type === 'show-notification') {
+        ports.get(transfer?.[0])?.addEventListener('message', ({ data }) => {
+          void window.recordRelaySubmission({ ...message, accepted: data === true })
+        })
+      }
+      return post.call(this, message, transfer)
+    }
+  }, { token: reader.token, apiOnly })
+  const page = await tabGroup.newPage()
+  await page.goto(base + path)
+  const status = page.locator('.chat-presence')
+  await status.getByText('Offline', { exact: true }).waitFor()
+  const capture = async (name) => {
+    if (process.env.RELAY_NOTIFICATION_SCREENSHOTS !== '1') return
+    const directory = fileURLToPath(new URL('../../docs/screenshots/', import.meta.url))
+    await page.screenshot({ path: directory + 'notification-' + name + '.png', animations: 'disabled' })
+  }
+  await capture('offline')
+  const senderSocket = io(base, { auth: { token: sender.token } })
+  const otherDevice = io(base, { auth: { token: sender.token } })
+  context.after(() => { senderSocket.close(); otherDevice.close() })
+  await Promise.all([once(senderSocket, 'connect'), once(otherDevice, 'connect')])
+  await status.getByText('Online', { exact: true }).waitFor()
+  await capture('online')
+  senderSocket.emit('typing', conversation._id)
+  await status.getByText(/^Typing/).waitFor()
+  await capture('typing')
+  await status.getByText('Online', { exact: true }).waitFor()
+  senderSocket.close()
+  await status.getByText('Online', { exact: true }).waitFor()
+  otherDevice.emit('typing', conversation._id)
+  await status.getByText(/^Typing/).waitFor()
+  await post('/conversations/' + conversation._id + '/messages', sender.token, { body: 'Typing ends at send' })
+  await status.getByText('Online', { exact: true }).waitFor()
+
+  const banner = page.getByRole('complementary', { name: 'Desktop notification permission' })
+  ok((await banner.boundingBox()).height <= 44)
+  await capture('banner')
+  await banner.getByRole('button', { name: 'Enable notifications', exact: true }).click()
+  await banner.waitFor({ state: 'hidden' })
+  equal(requests, 1)
+  const saved = await page.evaluate((id) => JSON.parse(localStorage.getItem('relay:notification-options:' + id)), reader.user.id)
+  ok(Object.values(saved).every(Boolean))
+  await page.goto(base + '/settings#notifications')
+  await page.getByRole('button', { name: 'Send test notification' }).click()
+  await page.getByText('Test notification sent.').waitFor()
+  await capture('settings')
+
+  const second = await tabGroup.newPage()
+  await second.goto(base)
+  await second.getByRole('heading', { name: 'Chat', exact: true }).waitFor()
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const readers = [...realtime.sockets.sockets.values()].filter((socket) => socket.data.user === reader.user.id)
+    if (readers.length === 2) break
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  await post('/conversations/' + conversation._id + '/messages', sender.token, { body: 'Persistent desktop preview' })
+  const waitForNotice = async (matcher) => {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const result = await matcher()
+      if (result) return result
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    }
+    const details = await page.evaluate(async (id) => {
+      const registration = await navigator.serviceWorker.ready
+      return { permission: Notification.permission, delivered: localStorage.getItem('relay:delivered:' + id),
+        notices: (await registration.getNotifications()).map((notice) => notice.title), title: document.title }
+    }, reader.user.id)
+    throw new Error('Expected service-worker notification state: ' + JSON.stringify(details))
+  }
+  const notification = apiOnly
+    ? await waitForNotice(() => {
+      const messages = submitted.filter(({ options, accepted }) => accepted && options.body.includes('Persistent desktop preview'))
+      return messages.length ? { path: messages[0].options.data.path, count: messages.length } : null
+    })
+    : await waitForNotice(() => page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready
+    const notices = await registration.getNotifications()
+    const message = notices.filter((notice) => notice.body.includes('Persistent desktop preview'))
+    if (message.length === 1) return { count: message.length, path: message[0].data.path, title: message[0].title }
+    return null
+  }))
+  equal(notification.path, path)
+  equal(notification.count, 1)
+  await page.evaluate(({ path, account }) => window.dispatchEvent(new CustomEvent('relay-notification-click', { detail: { path, account } })),
+    { path, account: reader.user.id })
+  await page.waitForURL('**' + path)
+  await page.goto(base + '/settings#notifications')
+  const audio = await post('/meetings', sender.token, { title: 'Audio call', conversation: conversation._id, video: false })
+  const video = await post('/meetings', sender.token, { title: 'Video call', conversation: conversation._id, video: true })
+  for (const [meeting, type] of [[audio, 'audio'], [video, 'video']]) {
+    const tag = 'call-' + meeting._id
+    if (apiOnly) await waitForNotice(() => submitted.some(({ options, title, accepted }) => accepted && options.tag === tag && title.includes('Incoming ' + type + ' call')))
+    else await waitForNotice(() => page.evaluate(async ({ tag, type }) => {
+      const registration = await navigator.serviceWorker.ready
+      return (await registration.getNotifications({ tag })).some((notice) => notice.title.includes('Incoming ' + type + ' call'))
+    }, { tag, type }))
+    await post('/meetings/' + meeting._id + '/dismiss-call', reader.token, {})
+    if (!apiOnly) await waitForNotice(() => page.evaluate(async (tag) => {
+      const registration = await navigator.serviceWorker.ready
+      return (await registration.getNotifications({ tag })).length === 0
+    }, tag))
+  }
+  await page.reload()
+  await page.getByRole('checkbox', { name: 'Direct messages' }).waitFor()
+  ok(await page.getByRole('checkbox', { name: 'Direct messages' }).isChecked())
+  equal(requests, 1)
+
+  const denied = await browser.newContext()
+  await denied.addInitScript((token) => {
+    sessionStorage.setItem('relay.session', token)
+    let value = 'default'
+    Object.defineProperty(Notification, 'permission', { get: () => value })
+    Notification.requestPermission = async () => {
+      value = 'denied'
+      localStorage.setItem('permission-test-count', String(Number(localStorage.getItem('permission-test-count') || 0) + 1))
+      return value
+    }
+  }, reader.token)
+  const blocked = await denied.newPage()
+  await blocked.goto(base)
+  await blocked.getByRole('button', { name: 'Enable notifications', exact: true }).click()
+  await blocked.getByText('Browser permission:').waitFor()
+  await blocked.getByRole('button', { name: 'Enable all notifications' }).click()
+  equal(await blocked.evaluate(() => localStorage.getItem('permission-test-count')), '1')
+})

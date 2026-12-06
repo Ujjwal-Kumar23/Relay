@@ -12,7 +12,7 @@ import { ArrowDown, ArrowLeft, Bold, Code, Copy, Ellipsis, Flag, Forward, Hash, 
 import { api } from '../services/api.js'
 import { useLoad } from '../hooks/useLoad.js'
 import { useFeedback } from '../context/feedback.jsx'
-import { useEvent, useSocket } from '../context/realtime.jsx'
+import { useEvent, usePresence, useSocket } from '../context/realtime.jsx'
 import { Avatar } from '../components/Avatar.jsx'
 import { Empty, LoadState } from '../components/States.jsx'
 import { People } from '../components/People.jsx'
@@ -79,7 +79,7 @@ export function Chat() {
       <LoadState result={conversations} />
       <div className="conversation-list">
         {matched.map((item) => <div className={item.unread ? "chat-row unread-chat" : "chat-row"} key={item._id}><Link aria-current={item._id === conversationId ? 'page' : undefined} to={'/chat/' + item._id}>
-          {item.kind === 'channel' ? <Hash size={19} /> : <Avatar user={item.members.find((member) => member?._id !== user.id)} />}
+          {item.kind === 'channel' ? <Hash size={19} /> : <Avatar user={item.members.find((member) => member?._id !== user.id)} presence={item.kind === 'direct'} />}
           <span className="conversation-copy"><span>{conversationTitle(item, user.id)}</span>
             {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{[a-f\d]{24}\}/gi, '@member') : 'Attachment'}</small>}</span>
           {item.latest && <time dateTime={item.latest.createdAt}>{new Date(item.latest.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>}{item.pinned && <Pin size={14} aria-label="Pinned chat" />}{item.unread > 0 && <strong className="pill" aria-label={item.unread + ' unread'}>{badgeText(item.unread)}</strong>}
@@ -138,8 +138,9 @@ function Thread({ id, current, user, refresh }) {
   const [sending, setSending] = useState(false)
   const [reply, setReply] = useState(null)
   const [edit, setEdit] = useState(null)
-  const [typing, setTyping] = useState(null)
-  const [presence, setPresence] = useState({})
+  const [typing, setTyping] = useState({})
+  const typingTimers = useRef(new Map())
+  const typingSent = useRef(0)
   const [announcement, setAnnouncement] = useState(false)
   const [pinnedOnly, setPinnedOnly] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -151,21 +152,56 @@ function Thread({ id, current, user, refresh }) {
   const last = messages.at(-1)?._id
   const title = current ? conversationTitle(current, user.id) : 'Conversation'
   const partner = current?.kind === 'direct' && current.members.find((member) => member?._id !== user.id)
-  const people = useLoad(partner ? '/people?q=' + encodeURIComponent(partner.name) : null)
-  const online = partner && (presence[partner._id] ?? people.data?.find((person) => person._id === partner._id)?.online)
+  const online = usePresence(partner?._id)
+  const typist = Object.values(typing).at(-1)
+  const typingName = current?.members.find((member) => member?._id === typist)?.name || 'Someone'
+
+  function clearTyping(source) {
+    clearTimeout(typingTimers.current.get(source))
+    typingTimers.current.delete(source)
+    setTyping((previous) => {
+      const next = { ...previous }
+      delete next[source]
+      return next
+    })
+  }
 
   useEvent('connect', result.reload)
-  useEvent('message', (payload) => { if (payload.id === id) result.reload() })
-  useEvent('typing', (payload) => {
-    if (payload.id === id && payload.user !== user.id) setTyping({ user: payload.user, at: Date.now() })
+  useEvent('message', (payload) => {
+    if (payload.id !== id) return
+    result.reload()
+    if (payload.author) for (const [source, member] of Object.entries(typing)) if (member === payload.author) clearTyping(source)
   })
-  useEvent('presence', (payload) => setPresence((state) => ({ ...state, [payload.user]: payload.online })))
+  useEvent('typing', (payload) => {
+    if (payload.id !== id || payload.user === user.id) return
+    const source = payload.source || payload.user
+    clearTimeout(typingTimers.current.get(source))
+    if (payload.active === false) return clearTyping(source)
+    setTyping((previous) => ({ ...previous, [source]: payload.user }))
+    typingTimers.current.set(source, setTimeout(() => clearTyping(source), 2100))
+  })
+  useEvent('disconnect', () => {
+    for (const timer of typingTimers.current.values()) clearTimeout(timer)
+    typingTimers.current.clear()
+    setTyping({})
+    typingSent.current = 0
+  })
+  useEffect(() => () => {
+    for (const timer of typingTimers.current.values()) clearTimeout(timer)
+    typingTimers.current.clear()
+    if (socket?.connected && typingSent.current) socket.emit('typing:stop')
+  }, [socket])
 
-  useEffect(() => {
-    if (!typing) return
-    const timer = setTimeout(() => setTyping(null), 2200)
-    return () => clearTimeout(timer)
-  }, [typing])
+  function sendTyping(value) {
+    if (!socket?.connected) return
+    if (!value.trim()) {
+      if (typingSent.current) socket.emit('typing:stop')
+      typingSent.current = 0
+    } else if (Date.now() - typingSent.current >= 750) {
+      typingSent.current = Date.now()
+      socket.volatile.emit('typing', id)
+    }
+  }
 
   const readAt = current?.reads?.[user.id]
   const conversationReady = Boolean(current)
@@ -285,6 +321,7 @@ function Thread({ id, current, user, refresh }) {
         if (!sent) return
         setFiles([])
       }
+      sendTyping('')
       mentions.load('')
       setReply(null)
       setEdit(null)
@@ -313,7 +350,13 @@ function Thread({ id, current, user, refresh }) {
         <Link className="back-list" aria-label="All conversations" to="/"><ArrowLeft size={20} /></Link>
         {partner && <span className="thread-avatar"><Avatar user={partner} /></span>}
         <div className="thread-name"><h2>{title}</h2>
-        {partner && <p className="muted"><span aria-hidden="true" className={'presence-dot' + (online ? ' online' : '')} />{online ? partner.status : 'Offline'}{partner.statusMessage && ' · ' + partner.statusMessage}</p>}</div></div>
+        {(partner || typist) && <p className="muted chat-presence" role="status" title={partner?.status}>
+          {typist ? <>{partner ? 'Typing' : typingName + ' is typing'}<span className="typing-dots" aria-hidden="true"><i /><i /><i /></span><span className="sr-only">...</span></>
+            : <>{online !== null && <span aria-hidden="true" className={'presence-dot' + (online ? ' online' : '')} />}
+              {online === null ? 'Connecting' : online ? 'Online' : 'Offline'}
+              {online && partner?.status !== 'Available' && ' · ' + partner.status}
+              {partner?.statusMessage && ' · ' + partner.statusMessage}</>}
+        </p>}</div></div>
       <div className="line desktop-thread-actions">{current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={() => call(video)}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}
       <button type="button" aria-pressed={searchOpen} aria-label="Search conversation" onClick={() => setSearchOpen(!searchOpen)}><Search size={18} /></button>{current && <ChatMenu conversation={current} reload={refresh} />}<button type="button" aria-pressed={pinnedOnly} onClick={() => setPinnedOnly(!pinnedOnly)}>{pinnedOnly ? 'All messages' : 'Pinned'}</button></div>
       <details className="mobile-thread-menu">
@@ -427,7 +470,6 @@ function Thread({ id, current, user, refresh }) {
           {destinations.data?.map((item) => <option key={item._id} value={item._id}>{conversationTitle(item, user.id)}</option>)}
         </select></label><button type="button" onClick={() => setForwarding(null)}>Cancel forward</button>
       </div>}
-      {typing && <span className="muted" role="status">{current?.members.find((member) => member?._id === typing.user)?.name || 'Someone'} is typing…</span>}
       {(reply || edit) && <div className="line split"><span>{edit ? 'Editing message' : 'Replying to ' + (reply.author?.name || 'a message')}</span>
         <button type="button" onClick={() => { setReply(null); if (edit) mentions.load(''); setEdit(null) }}>Cancel</button></div>}
       <div className="composer-grid" ref={tools}>
@@ -450,7 +492,7 @@ function Thread({ id, current, user, refresh }) {
               }
             }} rows={2} value={body} maxLength={4000} placeholder="Write a message" onChange={(event) => {
               mentions.change(event.target.value, event.target.selectionStart, !event.nativeEvent.isComposing)
-              if (socket?.connected) socket.volatile.emit('typing', id)
+              sendTyping(event.target.value)
             }} />
         </div>
         <button className="primary" aria-label={edit ? 'Save message' : 'Send message'} disabled={sending || (!body.trim() && (!files.length || Boolean(edit)))}><Send size={19} /></button>

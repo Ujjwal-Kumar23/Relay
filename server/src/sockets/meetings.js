@@ -79,6 +79,7 @@ export function meetingSignaling(io) {
           }, Math.min(2_147_483_647, meeting.endsAt.getTime() - Date.now()))
           await Meeting.updateOne({ _id: meeting.id }, { $addToSet: { joined: socket.data.user } })
           if (socket.data.meeting !== meeting.id) return ack({ error: 'Meeting is unavailable' })
+          io.to('user:' + socket.data.user).emit('call-dismissed', { id: meeting.id })
           ack({ peers })
           controls.afterJoin(meeting.id)
           socket.to(room(meeting.id)).emit('meeting:peer-joined', peer(socket))
