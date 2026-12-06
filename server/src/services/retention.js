@@ -56,8 +56,18 @@ export async function configureRetentionIndexes(config) {
     if (!existing) await model.collection.createIndex({ createdAt: 1 }, {
       name, expireAfterSeconds, ...(partial && { partialFilterExpression: partial }),
     })
-    else if (existing.expireAfterSeconds !== expireAfterSeconds) {
-      await mongoose.connection.db.command({ collMod: model.collection.name, index: { name, expireAfterSeconds } })
+    else {
+      const noticeKinds = existing.partialFilterExpression?.kind?.$in
+      const matchesScope = partial
+        ? Array.isArray(noticeKinds) && noticeKinds.length === 2 && noticeKinds.includes('message') && noticeKinds.includes('mention') &&
+          Object.keys(existing.partialFilterExpression).length === 1 && Object.keys(existing.partialFilterExpression.kind).length === 1
+        : !existing.partialFilterExpression
+      if (existing.key.createdAt !== 1 || Object.keys(existing.key).length !== 1 || !matchesScope) {
+        throw new Error('Unexpected key or filter for retention index ' + name)
+      }
+      if (existing.expireAfterSeconds !== expireAfterSeconds) {
+        await mongoose.connection.db.command({ collMod: model.collection.name, index: { name, expireAfterSeconds } })
+      }
     }
   }
 }
@@ -104,7 +114,7 @@ function deferAttachment(attachment, now) {
   return Attachment.updateOne({ _id: attachment._id }, { $set: { cleanupRetryAt: new Date(now + 5 * interval) } }, { timestamps: false })
 }
 
-export function startRetention(config, storage, events) {
+export function startRetention(config, storage, events, { report = false } = {}) {
   if (!config.enabled) return
   let busy = false
   let indexed = false
@@ -121,7 +131,9 @@ export function startRetention(config, storage, events) {
       console.error('Retention index setup failed:', error.code ?? error.name)
     }
     try {
-      await cleanupRetention(config, storage)
+      const removed = await cleanupRetention(config, storage)
+      if (Object.values(removed).some(Boolean)) console.log('Retention cleanup %s', JSON.stringify(removed))
+      if (report && indexed) console.log('Retention verification %s', JSON.stringify(await retentionReport(config)))
     } catch (error) {
       console.error('Retention cleanup failed:', error.code ?? error.name)
     } finally { busy = false }
@@ -164,7 +176,10 @@ export async function retentionReport(config, now = Date.now()) {
     Conversation.collection.countDocuments({ $expr: oldReceipts(cutoff) }, { maxTimeMS: 30_000 }),
     mongoose.connection.db.command({ dbStats: 1 }).then(({ dataSize, storageSize, indexSize }) => ({ dataSize, storageSize, indexSize })).catch(() => null),
     orphaned, collections,
-    Promise.all(ttlTargets.map(async ({ model, name }) => (await model.collection.indexes()).some((index) => index.name === name))).then((flags) => flags.map((present, index) => ({ name: ttlTargets[index].name, present }))),
+    Promise.all(ttlTargets.map(async ({ model, name }) => {
+      const index = (await model.collection.indexes()).find((candidate) => candidate.name === name)
+      return { name, present: Boolean(index), key: index?.key, expireAfterSeconds: index?.expireAfterSeconds, filter: index?.partialFilterExpression }
+    })),
   ])
   return { cutoff, messages, attachments, notifications, calls, receiptConversations, database, orphanedAttachments, collectionSizes, ttlIndexes }
 }

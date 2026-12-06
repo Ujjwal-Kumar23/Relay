@@ -129,3 +129,5 @@
 - Added compact mobile navigation, a conversation menu and a composer tools menu. Desktop keeps its existing rail and toolbar.
 - Added configurable rolling retention, scoped Atlas TTL indexes, dependent cleanup, access filtering, and an aggregate-only dry-run report.
 - Production deletion remains disabled pending approval. Scheduled events, older unclassified calls, permanent workspace data and moderation logs are retained.
+
+- Added active retention verification logs with actual TTL definitions and cleanup counts. Open clients refresh their retention policy and cached content on reconnection and retention events.

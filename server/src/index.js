@@ -32,8 +32,9 @@ const server = createServer(app)
 events.attach(server)
 startReminders(events)
 const retention = retentionConfig()
-startRetention(retention, storage, events)
-if (process.env.DATA_RETENTION_REPORT === 'true' && !retention.enabled) {
+const reportRetention = process.env.DATA_RETENTION_REPORT === 'true'
+startRetention(retention, storage, events, { report: reportRetention })
+if (reportRetention && !retention.enabled) {
   void retentionReport(retention).then((report) => console.log('Retention dry run %s', JSON.stringify(report)))
     .catch((error) => console.error('Retention dry run failed:', error.code ?? error.name))
 }

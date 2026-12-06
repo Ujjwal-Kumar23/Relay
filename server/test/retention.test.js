@@ -58,6 +58,7 @@ test('retention hides expired content, reports impact and removes only eligible 
   equal(report.notifications.count, 1)
   equal(report.calls.count, 1)
   equal(report.receiptConversations, 1)
+  ok(report.ttlIndexes.every(({ present }) => !present))
   equal(await Attachment.countDocuments(), 3)
 
   const path = '/conversations/' + conversation.id
@@ -102,6 +103,12 @@ test('retention hides expired content, reports impact and removes only eligible 
   ok(await Team.exists({ _id: team.id }))
   ok(await ActivityLog.exists({ _id: audit.id }))
   equal((await Message.collection.indexes()).find(({ name }) => name === 'retention_message_created').expireAfterSeconds, 3600)
+  const after = await retentionReport(active)
+  equal(after.attachments.count, 0)
+  equal(after.calls.count, 0)
+  deepEqual(after.ttlIndexes.map(({ key, expireAfterSeconds }) => ({ key, expireAfterSeconds })),
+    [{ key: { createdAt: 1 }, expireAfterSeconds: 3600 }, { key: { createdAt: 1 }, expireAfterSeconds: 3600 }])
+  deepEqual(after.ttlIndexes[1].filter, { kind: { $in: ['message', 'mention'] } })
   await configureRetentionIndexes({ ...active, hours: 2 })
   equal((await Message.collection.indexes()).find(({ name }) => name === 'retention_message_created').expireAfterSeconds, 7200)
 })

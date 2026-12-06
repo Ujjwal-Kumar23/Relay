@@ -24,9 +24,11 @@ export function useLoad(path) {
     return () => window.removeEventListener('online', reload)
   }, [path, result.error, reload])
 
-  useEvent('retention', () => {
-    if (path && /^\/(conversations|files|activity|search|meetings)(?:\/|\?|$)/.test(path)) reload()
-  })
+  const refreshRetainedData = () => {
+    if (path && /^\/(retention|conversations|files|activity|search|meetings)(?:\/|\?|$)/.test(path)) reload()
+  }
+  useEvent('retention', refreshRetainedData)
+  useEvent('connect', refreshRetainedData)
 
   return { ...(result.path === path && result), loading: Boolean(path && (result.path !== path || result.version !== version)), reload }
 }
