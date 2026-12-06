@@ -138,3 +138,10 @@
 - Added authenticated presence snapshots, multi-session presence, and conversation-scoped typing with explicit stop and inactivity expiry.
 - Added the compact green permission banner, persistent per-browser notification controls, and a real service-worker notification path.
 - Added notification categories, background-tab deduplication, call alert dismissal and click routing. Preserved unread counters and 24-hour retention.
+
+
+## Windows desktop alert delivery
+
+- Removed stale foreground locks from notification routing and check the browser's current client focus and visibility.
+- Submit through the activated root service worker registration and record delivery only after browser acceptance. Failed submissions remain retryable.
+- Added bounded worker startup, per-alert cross-tab coordination, and redacted delivery diagnostics.

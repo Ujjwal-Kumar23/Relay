@@ -7,7 +7,7 @@ import { api } from '../services/api.js'
 import { useFeedback } from '../context/feedback.jsx'
 import {
   allNotifications, categories, currentPermission, prepareNotifications, requestDesktopPermission, setNotificationPreferences,
-  showDesktop, useNotificationPermission, useNotificationPreferences, usePermissionBanner,
+  logNotificationFailure, notificationDiagnostics, showDesktop, useNotificationPermission, useNotificationPreferences, usePermissionBanner,
 } from '../services/notifications.js'
 
 function useEnableAll(user) {
@@ -58,6 +58,8 @@ export function NotificationSettings({ user }) {
   const banner = usePermissionBanner()
   const enable = useEnableAll(user)
   const [feedback, setFeedback] = useState('')
+  const [testing, setTesting] = useState(false)
+  const [diagnostics, setDiagnostics] = useState([])
   const update = (fields) => setNotificationPreferences(user.id, { ...options, ...fields })
   const toggle = (key, label) => <label className="line" key={key}>
     <input type="checkbox" checked={options[key]} onChange={async (event) => {
@@ -93,16 +95,30 @@ export function NotificationSettings({ user }) {
       if (response) dispatch(setUser(response.data))
     }}><option value="soft">Soft</option><option value="chime">Chime</option></select></label>
     <div className="line">
-      <button type="button" disabled={permission !== 'granted'} onClick={async () => {
+      <button type="button" disabled={testing || permission !== 'granted'} onClick={async () => {
         if (currentPermission() !== 'granted') return
+        setTesting(true)
         try {
           await showDesktop('Relay \u2014 Test notification', { body: 'Notifications are ready on this browser.', tag: 'relay-test',
             data: { path: '/activity', account: user.id } })
-          setFeedback('Test notification sent.')
-        } catch { setFeedback('The browser could not display the notification.') }
+          setFeedback('Test notification sent to the browser. If it does not appear, check Windows notification settings for this browser.')
+        } catch (error) {
+          logNotificationFailure('test-failed', error)
+          setFeedback('The browser rejected the test notification. Open delivery diagnostics for details.')
+        } finally {
+          setTesting(false)
+          setDiagnostics(notificationDiagnostics())
+        }
       }}>Send test notification</button>
       {banner.never && <button type="button" onClick={banner.reset}>Show permission banner again</button>}
     </div>
     {feedback && <p role="status">{feedback}</p>}
+    <details onToggle={(event) => { if (event.currentTarget.open) setDiagnostics(notificationDiagnostics()) }}>
+      <summary>Delivery diagnostics</summary>
+      <button type="button" onClick={() => setDiagnostics(notificationDiagnostics())}>Refresh diagnostics</button>
+      <ul>{diagnostics.slice(-12).reverse().map(({ stage, at, ...details }, index) =>
+        <li key={index}><code>{at} {stage} {Object.values(details).join(' ')}</code></li>)}</ul>
+      <p className="muted">Browser acceptance confirms that Relay submitted the notification. In Windows, check System &gt; Notifications, browser banners, and Do not disturb if no alert appears.</p>
+    </details>
   </section>
 }

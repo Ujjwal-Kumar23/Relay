@@ -1,12 +1,38 @@
 import { useEffect, useRef } from 'react'
 import { api } from '../services/api.js'
-import { closeDesktop, closeMatchingDesktop, currentPermission, prepareNotifications, showDesktop, useNotificationPreferences, validRoute } from '../services/notifications.js'
+import { closeDesktop, closeMatchingDesktop, currentPermission, logNotificationFailure, notificationDiagnostic, setNotificationView, showDesktop, useNotificationPreferences, validRoute } from '../services/notifications.js'
 import { useEvent } from '../context/realtime.jsx'
 
 const tones = { soft: [440, 587], chime: [523, 659, 784] }
 
 const focused = () => document.visibilityState === 'visible' && document.hasFocus()
-const viewingKey = (account, path) => 'relay:viewing:' + account + ':' + path
+
+const recent = new Map()
+function delivered(account) {
+  let values
+  try { values = JSON.parse(localStorage.getItem('relay:delivered:' + account) || '[]') }
+  catch { values = [] }
+  return new Set([...(Array.isArray(values) ? values : []), ...(recent.get(account) || [])])
+}
+
+function remember(account, tag) {
+  const values = [...delivered(account), tag].slice(-200)
+  recent.set(account, values)
+  try { localStorage.setItem('relay:delivered:' + account, JSON.stringify(values)) }
+  catch { return }
+}
+
+async function exclusive(key, task) {
+  if (!navigator.locks) return task()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12_000)
+  try { return await navigator.locks.request(key, { signal: controller.signal }, task) }
+  catch (error) {
+    if (!controller.signal.aborted || error.name !== 'AbortError') throw error
+    notificationDiagnostic('lock-timeout', {}, true)
+    return task()
+  } finally { clearTimeout(timer) }
+}
 
 export function useNotificationSound(user, path, navigate) {
   const prefs = useNotificationPreferences(user)
@@ -50,27 +76,9 @@ export function useNotificationSound(user, path, navigate) {
     })
   }
 
-  useEffect(() => { if (prefs.desktop) prepareNotifications() }, [prefs.desktop])
   useEffect(() => {
-    if (!navigator.locks || !/^\/(chat|meetings)\//.test(path)) return
-    let release
-    const update = () => {
-      if (!focused()) { release?.(); release = null; return }
-      if (release) return
-      const pending = new Promise((resolve) => { release = resolve })
-      void navigator.locks.request(viewingKey(user.id, path), { mode: 'shared' }, () => pending).catch(() => {})
-    }
-    update()
-    window.addEventListener('focus', update)
-    window.addEventListener('blur', update)
-    document.addEventListener('visibilitychange', update)
-    return () => {
-      release?.()
-      window.removeEventListener('focus', update)
-      window.removeEventListener('blur', update)
-      document.removeEventListener('visibilitychange', update)
-    }
-  }, [path, user.id])
+    if (prefs.desktop) return setNotificationView(user.id, path)
+  }, [prefs.desktop, path, user.id])
 
   useEffect(() => {
     const clicked = (event) => {
@@ -89,32 +97,55 @@ export function useNotificationSound(user, path, navigate) {
   }, [navigate, user.id])
 
   function deliver({ tag, category, target, title, body, at, call = false }) {
-    if (!enabled || !prefs[category] || !navigator.locks || (target === path && focused())) return
-    const desktop = prefs.desktop && currentPermission() === 'granted'
+    const permission = currentPermission()
+    notificationDiagnostic('socket-alert', { category, permission, visibility: document.visibilityState, focused: focused() })
+    if (!enabled || !prefs[category]) {
+      notificationDiagnostic('suppressed', { reason: !enabled ? 'master-or-status' : 'category' })
+      return
+    }
+    const desktop = prefs.desktop && permission === 'granted'
     const sound = prefs.sound && audio.current?.state === 'running'
-    if (!desktop && !sound) return
-    const key = 'relay:delivered:' + user.id
-    void navigator.locks.request(key, async () => {
-      const delivered = JSON.parse(localStorage.getItem(key) || '[]')
-      const canShow = desktop && !delivered.includes(tag)
+    if (!desktop && !sound) {
+      notificationDiagnostic('suppressed', { reason: !prefs.desktop ? 'desktop-disabled' : 'permission-or-audio-unavailable' })
+      return
+    }
+    const timestamp = Date.parse(at) || Date.now()
+    const maxAge = call ? 35_000 : 300_000
+    const lock = 'relay:notification:' + user.id + ':' + tag
+    void exclusive(lock, async () => {
+      if (Date.now() - timestamp > maxAge || (!desktop && target === path && focused())) {
+        notificationDiagnostic('suppressed', { reason: 'expired-or-active-view' })
+        return
+      }
+      const sent = delivered(user.id)
       const soundTag = 'sound:' + tag
-      const canPlay = sound && !delivered.includes(soundTag)
-      if (!canShow && !canPlay) return
-      if ((await navigator.locks.query()).held.some((lock) => lock.name === viewingKey(user.id, target))) return
-      const timestamp = Date.parse(at) || Date.now()
-      const age = Date.now() - timestamp
-      if (age > (call ? 35_000 : 120_000)) return
-      localStorage.setItem(key, JSON.stringify([...delivered.slice(-198), ...(canShow ? [tag] : []), ...(canPlay ? [soundTag] : [])]))
-      if (canPlay) play()
-      if (canShow) await showDesktop(title, {
-        body, tag, timestamp, silent: true, data: { path: target, account: user.id, ...(call && { expiresAt: timestamp + 35_000 }) },
+      if (call && sent.has('dismissed:' + tag)) return
+      const playOnce = () => {
+        if (!sound || delivered(user.id).has(soundTag)) return
+        play()
+        remember(user.id, soundTag)
+      }
+      if (!desktop || sent.has(tag)) {
+        playOnce()
+        if (desktop) notificationDiagnostic('suppressed', { reason: 'already-submitted' })
+        return
+      }
+      const result = await showDesktop(title, {
+        body, tag, timestamp, ...(!prefs.sound && { silent: true }),
+        data: { path: target, account: user.id, ...(call && { expiresAt: timestamp + maxAge }) },
         ...(call && { actions: [{ action: 'accept', title: 'Open call' }, { action: 'decline', title: 'Decline' }] }),
+      }, { suppressWhileViewing: true }).catch((error) => {
+        playOnce()
+        throw error
       })
-      if (call && canShow) deadlines.current.set(tag, setTimeout(() => {
+      if (result !== 'submitted') return
+      remember(user.id, tag)
+      playOnce()
+      if (call) deadlines.current.set(tag, setTimeout(() => {
         deadlines.current.delete(tag)
-        void closeDesktop(tag).catch(() => {})
-      }, 35_000 - Math.max(0, age)))
-    }).catch(() => {})
+        void closeDesktop(tag).catch((error) => logNotificationFailure('call-close', error))
+      }, Math.max(0, timestamp + maxAge - Date.now())))
+    }).catch((error) => logNotificationFailure('delivery-failed', error))
   }
 
   useEvent('new-message', (event) => {
@@ -133,7 +164,9 @@ export function useNotificationSound(user, path, navigate) {
     const tag = 'call-' + id
     clearTimeout(deadlines.current.get(tag))
     deadlines.current.delete(tag)
-    if (prefs.desktop && navigator.locks) void navigator.locks.request('relay:delivered:' + user.id, () => closeDesktop(tag)).catch(() => {})
+    remember(user.id, 'dismissed:' + tag)
+    if (prefs.desktop) void exclusive('relay:notification:' + user.id + ':' + tag, () => closeDesktop(tag))
+      .catch((error) => logNotificationFailure('call-close', error))
   })
   useEvent('activity', (event) => {
     if (!event?.alert) return
@@ -143,8 +176,8 @@ export function useNotificationSound(user, path, navigate) {
       body: prefs.preview ? event.text : 'Open Relay to view this update.', at: event.at })
   })
   useEvent('read', (event) => {
-    if (prefs.desktop && event.user === user.id && event.message && navigator.locks) {
-      void navigator.locks.request('relay:delivered:' + user.id, () => closeMatchingDesktop((notice) =>
+    if (prefs.desktop && event.user === user.id && event.message) {
+      void exclusive('relay:notification:' + user.id + ':message-' + event.message, () => closeMatchingDesktop((notice) =>
         notice.tag === 'message-' + event.message || (notice.data?.account === user.id &&
           notice.data.path === '/chat/' + event.id && notice.timestamp <= Date.parse(event.at)))).catch(() => {})
     }
