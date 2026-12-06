@@ -1,3 +1,4 @@
+import { retentionConfig, retentionReport, startRetention } from './services/retention.js'
 import { createIceConfig } from './services/ice.js'
 import { createStorage } from './services/storage.js'
 import { startReminders } from './services/reminders.js'
@@ -30,4 +31,10 @@ const app = createApp({
 const server = createServer(app)
 events.attach(server)
 startReminders(events)
+const retention = retentionConfig()
+startRetention(retention, storage, events)
+if (process.env.DATA_RETENTION_REPORT === 'true' && !retention.enabled) {
+  void retentionReport(retention).then((report) => console.log('Retention dry run %s', JSON.stringify(report)))
+    .catch((error) => console.error('Retention dry run failed:', error.code ?? error.name))
+}
 server.listen(port, process.env.HOST ?? (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1'), () => console.log('Relay API listening on port %d', port))

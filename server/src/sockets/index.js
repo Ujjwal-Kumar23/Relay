@@ -14,6 +14,7 @@ export function createRealtime({ auth, origin }) {
     publish(users, event, payload) {
       if (users.length) io?.to(users.map(room)).emit(event, payload)
     },
+    reconcileRetention() { io?.emit('retention') },
     restrictMeeting(id, users) { meetings?.restrict(id, users) },
     disconnect(user, session) { io?.in(session ? 'session:' + session : room(user)).disconnectSockets(true) },
     attach(server) {

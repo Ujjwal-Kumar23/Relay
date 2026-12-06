@@ -6,7 +6,7 @@ import { useConnection, useEvent } from '../context/realtime.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, CalendarDays, Files, MessagesSquare, Search, Settings, Shield, Users, Video } from 'lucide-react'
+import { Bell, CalendarDays, Files, Menu, MessagesSquare, Search, Settings, Shield, Users, Video } from 'lucide-react'
 import { api, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
 import { useFeedback } from '../context/feedback.jsx'
@@ -38,8 +38,17 @@ export function Workspace() {
         if (menu) { menu.open = false; menu.querySelector('summary')?.focus() }
       }
     }
+    const dismissMobileMenus = (event) => {
+      document.querySelectorAll('.mobile-navigation[open], .mobile-thread-menu[open]').forEach((menu) => {
+        if (!menu.contains(event.target)) menu.open = false
+      })
+    }
     window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
+    document.addEventListener('pointerdown', dismissMobileMenus)
+    return () => {
+      window.removeEventListener('keydown', handler)
+      document.removeEventListener('pointerdown', dismissMobileMenus)
+    }
   }, [])
   const connection = useConnection()
   const unread = useUnread()
@@ -48,6 +57,16 @@ export function Workspace() {
   useEvent('connect', activity.reload)
   const counts = { Chat: unread?.chat, Teams: unread?.teams, Activity: activity.data?.unread }
   const nav = user.role === 'admin' ? [...destinations, ['/admin', 'Admin', Shield]] : destinations
+
+  const navigation = (mobile = false) => <nav className={mobile ? 'mobile-links' : 'rail'} aria-label="Workspace">
+    {nav.map(([path, label, Icon]) => <NavLink key={path} to={path} end={path === '/'}
+      className={({ isActive }) => isActive || (label === 'Chat' && location.pathname.startsWith('/chat/')) ? 'active' : undefined}
+      aria-label={label} aria-description={counts[label] > 0 ? counts[label] + ' unread' : undefined}
+      onClick={mobile ? (event) => { event.currentTarget.closest('details').open = false } : undefined}>
+      <Icon size={20} />{label}{counts[label] > 0 && <span className="rail-count" aria-hidden="true">{badgeText(counts[label])}</span>}
+    </NavLink>)}
+  </nav>
+  const menuCount = (unread?.total || 0) + (activity.data?.unread || 0)
 
   async function logout() {
     if (!await act(() => api.post('/auth/logout'))) return
@@ -59,6 +78,12 @@ export function Workspace() {
   return <div className="workspace" data-theme={user.theme}>
     <a className="skip" href="#content">Skip to content</a>
     <header className="topbar">
+      <details className="mobile-navigation">
+        <summary aria-label="Open navigation" aria-description={menuCount ? menuCount + ' unread' : undefined}>
+          <Menu size={21} />{menuCount > 0 && <span className="rail-count" aria-hidden="true">{badgeText(menuCount)}</span>}
+        </summary>
+        {navigation(true)}
+      </details>
       <Link to="/" className="wordmark"><img className="relay-mark" src="/relay.svg" width="32" height="32" alt="" /> Relay</Link>
       <form className="search" role="search" onSubmit={(event) => {
         event.preventDefault()
@@ -77,9 +102,7 @@ export function Workspace() {
         </div>
       </details>
     </header>
-    <nav className="rail" aria-label="Workspace">
-      {nav.map(([path, label, Icon]) => <NavLink key={path} to={path} aria-label={label} aria-description={counts[label] > 0 ? counts[label] + ' unread' : undefined} end={path === '/'}><Icon size={21} />{label}{counts[label] > 0 && <span className="rail-count" aria-hidden="true">{badgeText(counts[label])}</span>}</NavLink>)}
-    </nav>
+    {navigation()}
     <main id="content" className="content" tabIndex={-1}>
       {(!user.onboarded || onboarding) && <details className="onboarding" open={onboarding}>
         <summary>Getting started with Relay</summary>

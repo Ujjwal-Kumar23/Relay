@@ -316,3 +316,68 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 
 .composer-controls .emoji-picker > summary { display: grid; place-items: center; min-height: 2rem; width: 2.15rem; border: 1px solid var(--border); border-radius: .4rem; }
 .composer-controls .emoji-picker > summary::-webkit-details-marker { display: none; }
+
+.mobile-navigation, .mobile-thread-menu, .thread-avatar, .composer-row .composer-toggle, .image-upload { display: none; }
+.composer-grid { display: grid; gap: .65rem; min-width: 0; }
+@media (max-width: 700px) {
+  .workspace { --mobile-top: calc(3.1rem + env(safe-area-inset-top)); grid-template: var(--mobile-top) minmax(0, 1fr) / minmax(0, 1fr); }
+  .workspace > .rail { display: none; }
+  .topbar { gap: .4rem; padding: env(safe-area-inset-top) max(.5rem, env(safe-area-inset-right)) 0 max(.5rem, env(safe-area-inset-left)); z-index: 10; }
+  .topbar .wordmark { gap: .25rem; font-size: 1rem; }
+  .topbar .relay-mark { width: 1.6rem; height: 1.6rem; }
+  .topbar .search { flex: 1; min-width: 0; padding-inline: .4rem; gap: .15rem; }
+  .topbar .search svg { flex-shrink: 0; }
+  .topbar .search input { font-size: 1rem; padding: .37rem .25rem; }
+  .mobile-navigation, .mobile-thread-menu { display: block; position: relative; flex: none; }
+  .mobile-navigation summary, .mobile-thread-menu summary { position: relative; display: grid; place-items: center; width: 2.55rem; height: 2.55rem; cursor: pointer; border-radius: .55rem; }
+  .mobile-navigation summary::-webkit-details-marker, .mobile-thread-menu summary::-webkit-details-marker { display: none; }
+  .mobile-links, .mobile-panel, .composer-controls.tools-open { position: absolute; z-index: 6; display: grid; padding: .35rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--surface); color: inherit; box-shadow: 0 8px 25px #0003; }
+  .mobile-links { top: calc(100% + .2rem); left: 0; width: 12rem; color: var(--fg, #162823); }
+  [data-theme="dark"] .mobile-links { color: #edf8f2; }
+  .mobile-links a { padding: .55rem .6rem; display: flex; gap: .65rem; align-items: center; position: relative; border-radius: .4rem; }
+  .mobile-links a.active { background: var(--hover); color: var(--accent); font-weight: 700; }
+  .mobile-links .rail-count { top: .6rem; }
+  .mobile-navigation summary .rail-count { right: 0; top: 0; }
+  .workspace:has(.inbox-selected) .content { height: calc(100dvh - var(--mobile-top)); display: flex; flex-direction: column; }
+  .workspace:has(.inbox-selected) .onboarding:not([open]) { display: none; }
+  .workspace .inbox-selected { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .inbox-selected .thread { height: 100%; max-height: calc(var(--visible-height, 100dvh) - var(--mobile-top)); min-height: 0; }
+  .thread-header { padding: .23rem .48rem; flex-wrap: nowrap; gap: .25rem; position: relative; z-index: 4; }
+  .thread-header .desktop-thread-actions { display: none; }
+  .thread-identity { display: flex; align-items: center; gap: .42rem; }
+  .thread-name { min-width: 0; }
+  .thread-name h2, .thread-name p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thread-name h2 { font-size: 1rem; }
+  .thread-name p { font-size: .72rem; }
+  .thread-avatar { display: inline-flex; }
+  .back-list { display: grid; place-items: center; flex: 0 0 2.35rem; height: 2.55rem; border-radius: .45rem; }
+  .mobile-panel { right: 0; top: 100%; width: 13.5rem; max-height: 60dvh; overflow: auto; }
+  .mobile-panel button { justify-content: start; border: 0; padding-inline: .55rem; text-align: left; }
+  .message-list { padding: .4rem max(.55rem, env(safe-area-inset-right)) .45rem max(.55rem, env(safe-area-inset-left)); overscroll-behavior: contain; }
+  .thread .message { padding-inline: .15rem; }
+  .thread .message-tools { position: absolute; top: .2rem; right: 0; margin: 0; padding: 0; background: none; border: 0; }
+  .thread .message-tools button { min-height: 2rem; min-width: 2rem; padding: .15rem; }
+  .thread .message:has(.message-tools) .message-meta { min-height: 1.65rem; gap: .2rem .35rem; padding-right: 4.2rem; }
+  .thread .grouped-message:has(.message-tools) .message-main { padding-right: 4.2rem; }
+  .composer { padding: .34rem max(.48rem, env(safe-area-inset-right)) max(.34rem, env(safe-area-inset-bottom)) max(.48rem, env(safe-area-inset-left)); gap: .25rem; z-index: 3; }
+  .composer-grid { position: relative; }
+  .composer-row .composer-toggle { display: grid; place-items: center; padding: 0; width: 2.4rem; flex: none; }
+  .composer-row textarea { min-height: 2.5rem; max-height: min(7rem, 22dvh); font-size: 1rem; padding: .43rem .5rem; resize: none; }
+  .composer-row .primary { padding-inline: .6rem; }
+  .composer-controls:not(.tools-open) { display: none; }
+  .composer-controls.tools-open { left: 0; bottom: calc(100% + .4rem); width: min(15rem, 90vw); max-height: min(46dvh, 19rem); overflow: auto; }
+  .composer-controls button, .composer-controls .attachment-control, .composer-controls .image-upload { display: flex; justify-content: start; align-items: center; gap: .5rem; border: 0; font-weight: 500; padding: .32rem .5rem; min-height: 2.3rem; position: relative; }
+  .composer-controls > button[aria-label]::after, .composer-controls .attachment-control::after { content: attr(aria-label); }
+  .composer-controls .attachment-control::after { content: 'Attach files'; }
+  .composer-controls .image-upload input { opacity: 0; position: absolute; inset: 0; height: 100%; }
+  .composer-controls .image-upload:focus-within { outline: 2px solid var(--outline); }
+  .composer-controls .emoji-picker > summary { display: flex; align-items: center; width: auto; border: 0; padding: .32rem .5rem; gap: .5rem; }
+  .composer-controls .emoji-picker > summary::after { content: 'Emoji picker'; }
+  .composer-controls .emoji-picker > div { position: static; width: auto; box-shadow: none; }
+  .composer-controls > button[aria-pressed="true"]::after { content: none; }
+  .attachment-previews { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .attachment-previews li { flex: 0 0 auto; }
+  .jump-bottom { justify-self: end; margin: .25rem; font-size: .73rem; padding: .22rem .42rem; }
+}
+
+.retention-notice { margin: .25rem 0 .6rem; font-size: .72rem; text-align: center; }

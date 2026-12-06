@@ -1,3 +1,4 @@
+import { useLoad } from '../hooks/useLoad.js'
 import { desktopKey } from '../hooks/useNotificationSound.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
@@ -7,6 +8,7 @@ import { api, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
 
 export function Settings() {
+  const retention = useLoad('/retention').data
   const user = useSelector((state) => state.account.user)
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -64,6 +66,12 @@ export function Settings() {
         <button className="primary">Save preferences</button>
       </form>
     </div>
+    <section className="card stack settings-card">
+      <h2>Data retention</h2>
+      <p>{retention?.enabled
+        ? 'Messages and attachments are automatically deleted ' + retention.hours + ' hours after creation. Expired content cannot be recovered through Relay.'
+        : 'Automatic deletion of messages and attachments is currently disabled.'}</p>
+    </section>
     <form className="card stack settings-card" onSubmit={async (event) => {
       event.preventDefault()
       if (!await act(() => api.post('/auth/password', Object.fromEntries(new FormData(event.currentTarget))), 'Password changed')) return

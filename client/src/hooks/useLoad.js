@@ -1,3 +1,4 @@
+import { useEvent } from '../context/realtime.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorText } from '../services/api.js'
 
@@ -22,6 +23,10 @@ export function useLoad(path) {
     window.addEventListener('online', reload)
     return () => window.removeEventListener('online', reload)
   }, [path, result.error, reload])
+
+  useEvent('retention', () => {
+    if (path && /^\/(conversations|files|activity|search|meetings)(?:\/|\?|$)/.test(path)) reload()
+  })
 
   return { ...(result.path === path && result), loading: Boolean(path && (result.path !== path || result.version !== version)), reload }
 }

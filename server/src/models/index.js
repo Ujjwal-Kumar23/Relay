@@ -41,7 +41,7 @@ export const Message = model('Message', {
   editedAt: Date, deletedAt: Date, announcement: Boolean,
   forwarded: Boolean,
   reactions: { type: Map, of: [ref('User')], default: {} },
-}, [[{ conversation: 1, _id: -1 }], [{ conversation: 1, deletedAt: 1, createdAt: -1 }]])
+}, [[{ conversation: 1, _id: -1 }], [{ conversation: 1, deletedAt: 1, createdAt: -1 }], [{ attachments: 1, createdAt: -1 }]])
 
 export const Team = model('Team', {
   name: names(100), description: { type: String, maxlength: 500 }, owner: ref('User'),
@@ -53,10 +53,10 @@ export const Channel = model('Channel', {
 }, [[{ team: 1, name: 1 }, { unique: true }]])
 
 export const Meeting = model('Meeting', {
-  title: names(120), owner: ref('User'), participants: [ref('User')], startsAt: Date, endsAt: Date,
+  instant: Boolean, title: names(120), owner: ref('User'), participants: [ref('User')], startsAt: Date, endsAt: Date,
   video: { type: Boolean, default: true }, lobby: { type: Boolean, default: false }, reminderMinutes: Number, removed: [ref('User')], cancelled: Boolean, reminderAt: Date, joined: [ref('User')],
   responses: { type: Map, of: String, default: {} },
-}, [[{ participants: 1, startsAt: 1 }], [{ reminderAt: 1 }]])
+}, [[{ participants: 1, startsAt: 1 }], [{ reminderAt: 1 }], [{ instant: 1, createdAt: 1, endsAt: 1 }]])
 
 export const Notification = model('Notification', {
   user: ref('User'), kind: names(40), text: names(220), target: String, readAt: Date, dedupe: String,
@@ -65,8 +65,8 @@ export const Notification = model('Notification', {
 export const Attachment = model('Attachment', {
   owner: ref('User'), conversation: ref('Conversation', false), name: names(180), mime: names(120),
   size: { type: Number, required: true, min: 1 }, key: names(250), storage: { type: String, enum: ['local', 'cloudinary'], required: true },
-  data: { type: Buffer, select: false },
-}, [[{ conversation: 1, createdAt: -1 }]])
+  data: { type: Buffer, select: false }, cleanupRetryAt: { type: Date, select: false },
+}, [[{ conversation: 1, createdAt: -1 }], [{ createdAt: 1 }], [{ storage: 1, key: 1 }]])
 
 export const Invitation = model('Invitation', {
   team: ref('Team'), user: ref('User'), sender: ref('User'), status: { type: String, enum: ['pending', 'accepted', 'declined'], default: 'pending' },

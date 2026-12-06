@@ -122,3 +122,10 @@
 - Passed lint, the production build, and all 18 backend tests against isolated local MongoDB, including Socket.io integration.
 - Passed the multi-user desktop and mobile workspace regression in Edge and Chrome, including background-tab read handling, cross-tab title and favicon updates, mentions, links, calls and screen sharing.
 - Captured updated sign-in, desktop chat, message actions and mobile dark-mode screenshots. Native desktop notification display, audible playback and Firefox remain unverified.
+
+
+## Mobile layout and approval-gated retention
+
+- Added compact mobile navigation, a conversation menu and a composer tools menu. Desktop keeps its existing rail and toolbar.
+- Added configurable rolling retention, scoped Atlas TTL indexes, dependent cleanup, access filtering, and an aggregate-only dry-run report.
+- Production deletion remains disabled pending approval. Scheduled events, older unclassified calls, permanent workspace data and moderation logs are retained.

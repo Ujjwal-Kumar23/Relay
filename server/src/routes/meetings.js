@@ -1,3 +1,4 @@
+import { liveMeetings } from '../services/retention.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { Meeting } from '../models/index.js'
@@ -12,7 +13,7 @@ const input = z.object({
 })
 
 export async function meetingAccess(meetingId, userId) {
-  const meeting = await Meeting.findOne({ _id: meetingId, participants: userId })
+  const meeting = await Meeting.findOne({ _id: meetingId, participants: userId, ...liveMeetings() })
   if (!meeting) throw new HttpError(404, 'Meeting not found')
   return meeting
 }
@@ -21,7 +22,7 @@ export function meetingRoutes(events, iceServers) {
   const router = Router()
   router.get('/ice', (req, res) => res.json(typeof iceServers === 'function' ? iceServers(req.user.id) : iceServers))
   router.get('/meetings', async (req, res) => {
-    const filter = { participants: req.user.id }
+    const filter = { participants: req.user.id, ...liveMeetings() }
     const { from, to, upcoming } = parse(z.object({ from: z.iso.datetime().optional(), to: z.iso.datetime().optional(), upcoming: z.literal('true').optional() }), req.query)
     if (from) filter.endsAt = { $gt: new Date(from) }
     if (to) filter.startsAt = { $lt: new Date(to) }
@@ -34,7 +35,7 @@ export function meetingRoutes(events, iceServers) {
   })
   router.post('/meetings', async (req, res) => {
     const fields = await meetingFields(parse(input, req.body), req.user.id)
-    const meeting = await Meeting.create({ ...fields, owner: req.user.id })
+    const meeting = await Meeting.create({ ...fields, instant: !req.body.startsAt, owner: req.user.id })
     const others = fields.participants.filter((user) => !same(user, req.user.id))
     events.publish(fields.participants, 'meeting', { id: meeting.id })
     if (!req.body.startsAt) events.publish(others, 'incoming-call', { id: meeting.id, title: meeting.title, caller: req.user.name })
@@ -52,6 +53,7 @@ export function meetingRoutes(events, iceServers) {
       meeting.reminderAt = undefined
     } else {
       meeting.set(await meetingFields(parse(input.required({ startsAt: true, endsAt: true }), { lobby: meeting.lobby, reminderMinutes: meeting.reminderMinutes, ...req.body }), req.user.id))
+      meeting.instant = false
       meeting.responses = {}
     }
     await meeting.save()

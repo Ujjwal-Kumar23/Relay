@@ -34,7 +34,10 @@ export function createStorage({ cloud = false, cloudUrl = process.env.CLOUDINARY
       return Buffer.from(await response.arrayBuffer())
     },
     async remove(file) {
-      if (file.storage === 'cloudinary' && cloud) await cloudinary.uploader.destroy(file.key, options)
+      if (file.storage !== 'cloudinary') return
+      if (!cloud) throw new HttpError(503, 'Cloud media storage is unavailable')
+      const { result } = await cloudinary.uploader.destroy(file.key, { ...options, invalidate: true })
+      if (!['ok', 'not found'].includes(result)) throw new HttpError(502, 'Could not remove cloud media')
     },
   }
 }

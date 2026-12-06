@@ -1,3 +1,4 @@
+import { liveContent } from '../services/retention.js'
 import { visibleFiles } from './files.js'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -8,7 +9,7 @@ import { notify } from '../services/activity.js'
 
 const emojis = ['👍', '❤️', '😂', '🎉', '👀', '🔥', '🙌', '😢', '👏']
 const inboxPath = (conversation) => '/chat/' + conversation.id
-const shape = (query) => query.populate('author', cardFields).populate('attachments', 'name size mime')
+const shape = (query) => query.populate('author', cardFields).populate({ path: 'attachments', select: 'name size mime createdAt', match: liveContent() })
 
 export function chatRoutes(events) {
   const router = Router()
@@ -29,7 +30,7 @@ export function chatRoutes(events) {
         localField: '_id', foreignField: 'conversation',
         let: { readAt: { $ifNull: ['$reads.' + user, new Date(0)] } },
         pipeline: [
-          { $match: { author: { $ne: user }, deletedAt: null, $expr: { $gt: ['$createdAt', '$$readAt'] } } },
+          { $match: { ...liveContent(), author: { $ne: user }, deletedAt: null, $expr: { $gt: ['$createdAt', '$$readAt'] } } },
           { $count: 'total' },
         ],
         as: 'unread',
@@ -56,7 +57,7 @@ export function chatRoutes(events) {
       { $limit: 100 },
       { $lookup: {
         from: Message.collection.name, localField: '_id', foreignField: 'conversation',
-        pipeline: [{ $match: { deletedAt: null } }, { $sort: { _id: -1 } }, { $limit: 1 },
+        pipeline: [{ $match: { ...liveContent(), deletedAt: null } }, { $sort: { _id: -1 } }, { $limit: 1 },
           { $project: { body: 1, createdAt: 1 } }],
         as: 'latest',
       } },
@@ -64,7 +65,7 @@ export function chatRoutes(events) {
     ])
     await Conversation.populate(conversations, { path: 'members', select: cardFields })
     const counts = conversations.length ? await Message.aggregate([
-      { $match: { author: { $ne: user }, deletedAt: null, $or: conversations.map((conversation) => ({
+      { $match: { ...liveContent(), author: { $ne: user }, deletedAt: null, $or: conversations.map((conversation) => ({
         conversation: conversation._id, createdAt: { $gt: conversation.reads?.[req.user.id] ?? new Date(0) },
       })) } },
       { $group: { _id: '$conversation', count: { $sum: 1 } } },
@@ -123,20 +124,20 @@ export function chatRoutes(events) {
   router.get('/conversations/:conversationId/search', async (req, res) => {
     const term = searchTerm(req.query.q)
     if (!term) return res.json([])
-    res.json(await shape(Message.find({ conversation: req.conversation.id, body: new RegExp(term, 'i'), deletedAt: null }))
+    res.json(await shape(Message.find({ ...liveContent(), conversation: req.conversation.id, body: new RegExp(term, 'i'), deletedAt: null }))
       .sort({ _id: -1 }).limit(40))
   })
 
   router.get('/conversations/:conversationId/messages', async (req, res) => {
     const before = req.query.before && parse(id, req.query.before)
-    const messages = await shape(Message.find({ conversation: req.conversation.id, ...(before && { _id: { $lt: before } }) }))
+    const messages = await shape(Message.find({ ...liveContent(), conversation: req.conversation.id, ...(before && { _id: { $lt: before } }) }))
       .sort({ _id: -1 }).limit(51)
     res.json({ more: messages.length === 51, messages: messages.slice(0, 50).reverse() })
   })
 
   router.put('/conversations/:conversationId/read', async (req, res) => {
     const input = parse(z.object({ message: id }), req.body)
-    const message = await Message.findOne({ _id: input.message, conversation: req.conversation.id })
+    const message = await Message.findOne({ ...liveContent(), _id: input.message, conversation: req.conversation.id })
     if (!message) throw new HttpError(404, 'Message not found')
     const result = await Conversation.updateOne({ _id: req.conversation.id }, {
       $max: { ['reads.' + req.user.id]: message.createdAt },
@@ -151,11 +152,11 @@ export function chatRoutes(events) {
       attachments: z.array(id).max(5).default([]), announcement: z.boolean().default(false),
     }), req.body)
     if (!input.body && !input.attachments.length) throw new HttpError(400, 'Write a message or attach a file')
-    if (input.replyTo && !await Message.exists({ _id: input.replyTo, conversation: req.conversation.id })) {
+    if (input.replyTo && !await Message.exists({ ...liveContent(), _id: input.replyTo, conversation: req.conversation.id })) {
       throw new HttpError(400, 'Reply target was not found')
     }
     if (input.attachments.length && await Attachment.countDocuments({
-      _id: { $in: input.attachments }, owner: req.user.id, conversation: req.conversation.id,
+      ...liveContent(), _id: { $in: input.attachments }, owner: req.user.id, conversation: req.conversation.id,
     }) !== input.attachments.length) throw new HttpError(400, 'Invalid attachments')
     if (input.announcement) {
       const { Channel, Team } = await import('../models/index.js')
@@ -181,7 +182,7 @@ export function chatRoutes(events) {
   router.post('/conversations/:conversationId/forward', async (req, res) => {
     const { source, message } = parse(z.object({ source: id, message: id }), req.body)
     await conversationAccess(source, req.user.id)
-    const original = await Message.findOne({ _id: message, conversation: source, deletedAt: null }).select('body')
+    const original = await Message.findOne({ ...liveContent(), _id: message, conversation: source, deletedAt: null }).select('body')
     if (!original?.body) throw new HttpError(400, 'Choose a message with text to forward')
     const body = original.body.replace(/@\{[a-f\d]{24}\}/gi, '@member')
     const copy = await Message.create({ body, forwarded: true, author: req.user.id, conversation: req.conversation.id })
@@ -197,7 +198,7 @@ export function chatRoutes(events) {
     const input = parse(z.object({
       body: text(4000).optional(), pinned: z.boolean().optional(), emoji: z.enum(emojis).optional(), remove: z.boolean().optional(),
     }).refine((value) => Object.keys(value).length === 1), req.body)
-    const filter = { _id: parse(id, req.params.messageId), conversation: req.conversation.id, deletedAt: null }
+    const filter = { ...liveContent(), _id: parse(id, req.params.messageId), conversation: req.conversation.id, deletedAt: null }
     const message = await Message.findOne(filter)
     if (!message) throw new HttpError(404, 'Message not found')
     const update = {}
@@ -234,7 +235,7 @@ export function chatRoutes(events) {
     const [conversations, messages, files] = await Promise.all([
       Conversation.find({ $and: [scope, { $or: [{ title: match }, { members: { $in: people.map((person) => person._id) } }] }] })
         .populate('members', cardFields).sort('-updatedAt').limit(30),
-      shape(Message.find({ conversation: { $in: ids }, body: match, deletedAt: null })).sort('-createdAt').limit(30),
+      shape(Message.find({ ...liveContent(), conversation: { $in: ids }, body: match, deletedAt: null })).sort('-createdAt').limit(30),
       visibleFiles(req.user.id, ids).then((filter) => Attachment.find({ ...filter, name: match })
         .select('name mime size conversation').sort('-createdAt').limit(30)),
     ])

@@ -1,3 +1,4 @@
+import { liveContent } from '../services/retention.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { ActivityLog, Attachment, Channel, Conversation, Meeting, Message, Session, Team, User } from '../models/index.js'
@@ -11,7 +12,7 @@ export function adminRoutes(events) {
 
   router.post('/reports', async (req, res) => {
     const input = parse(z.object({ message: id, reason: text(500) }), req.body)
-    const message = await Message.findOne({ _id: input.message, deletedAt: null })
+    const message = await Message.findOne({ ...liveContent(), _id: input.message, deletedAt: null })
     if (!message) throw new HttpError(404, 'Message not found')
     await conversationAccess(message.conversation, req.user.id)
     await audit(req.user.id, 'content.report', message.id, input.reason)
@@ -92,7 +93,7 @@ export function adminRoutes(events) {
     const entries = await ActivityLog.find(reports ? { action: 'content.report', resolvedAt: null } : { action: { $ne: 'content.report' } })
       .populate('actor', 'name').sort('-createdAt').limit(100)
     if (!reports) return res.json(entries)
-    const messages = await Message.find({ _id: { $in: entries.map((entry) => entry.target) } }).select('body deletedAt')
+    const messages = await Message.find({ ...liveContent(), _id: { $in: entries.map((entry) => entry.target) } }).select('body deletedAt')
     res.json(entries.map((entry) => ({ ...entry.toJSON(), message: messages.find((message) => same(message.id, entry.target)) })))
   })
   router.patch('/admin/reports/:reportId', async (req, res) => {

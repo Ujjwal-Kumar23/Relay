@@ -138,3 +138,11 @@ Relay counts unread direct, group and channel messages using server-side read re
 In Settings, select **Notification sound** and optionally enable **Desktop notifications** with a sender-only or sender-and-preview display. Desktop notification preferences are per account and browser. Mute individual conversations from their options menu. A muted conversation still contributes to unread counts. Sound playback may require interacting with Relay first. Desktop notifications require browser permission, a secure context and operating system support. In browsers without Web Locks, the tab badge and in-app counts still work and message sound and desktop alerts are disabled. Notification delivery requires an open, connected Relay tab. Browser or operating system suspension can delay live events. Relay does not implement Web Push. The desktop notification constructor is unavailable on most mobile browsers. [Notifications API](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification)
 
 Type **@** in the composer to pick a conversation member. Use the arrow keys and Enter or Tab to select. Enter sends and Shift+Enter creates a new line. Message actions are available from the three-dot menu, and reactions can be selected from the compact toolbar or the reaction picker.
+
+### Mobile chat and data retention
+
+On phones, the header navigation menu contains workspace sections and unread counts. Open the conversation menu for calling, search, pinned messages and chat preferences. Use the plus button beside the composer for formatting, files, images and voice messages.
+
+See the [data privacy and retention policy](docs/PRIVACY.md) and [deployment guide](docs/DEPLOYMENT.md). Production activation requires approval of a read-only report.
+
+Mobile comparison: [Before](docs/screenshots/chat-mobile-before.png) ? [Updated chat](docs/screenshots/chat-mobile-dark.png) ? [Navigation](docs/screenshots/chat-mobile-navigation.png) ? [Conversation menu](docs/screenshots/chat-mobile-conversation.png) ? [Composer](docs/screenshots/chat-mobile-composer.png)

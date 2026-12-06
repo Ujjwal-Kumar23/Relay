@@ -1,3 +1,4 @@
+import { retentionConfig } from '../services/retention.js'
 import { organizationRoutes } from './organization.js'
 import { adminRoutes } from './admin.js'
 import { fileRoutes } from './files.js'
@@ -10,6 +11,7 @@ import { teamRoutes } from './teams.js'
 
 export function workspaceRoutes(events, { iceServers = [], storage = createStorage() } = {}) {
   const router = Router()
+  router.get('/retention', (_req, res) => res.json(retentionConfig()))
   router.use(chatRoutes(events))
   router.use(teamRoutes(events))
   router.use(meetingRoutes(events, iceServers))

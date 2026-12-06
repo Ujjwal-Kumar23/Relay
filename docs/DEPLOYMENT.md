@@ -30,3 +30,14 @@ Check `/api/health` for liveness and `/api/ready` for database readiness. Render
 Set `VITE_API_URL` on Vercel to the HTTPS Render origin and deploy the production build. Visit a deep link directly, then sign in. Relay uses revocable bearer sessions for HTTP and the Socket.io handshake. The frontend keeps the bearer token in per-tab session storage. Cross-origin cookies are unnecessary. Keep Render's REST and socket origin allowlist on the canonical Vercel origin.
 
 Use two dedicated test accounts to check registration, sign-in, private and group messages, activity notifications, and authorized file upload, preview, and download. Check password reset against an inbox you control and verify opt-in notification delivery. Test audio, video, and screen sharing between two networks and inspect the selected ICE pair for a relay candidate. Record the deployed URLs and observed results in [PROGRESS.md](../PROGRESS.md) after those checks pass.
+
+
+## Mobile release and retention
+
+Deploy the mobile UI with DATA_RETENTION_ENABLED unset or false. DATA_RETENTION_HOURS defaults to 24. To collect a read-only report, temporarily set DATA_RETENTION_REPORT=true while deletion is disabled, deploy the same commit, and read the aggregate-only Retention dry run line in Render logs. Remove the report flag and redeploy the same commit after collecting the counts. Production connection and provider credentials stay on Render.
+
+The report estimates eligible logical BSON, local binary bytes included in BSON, and Cloudinary bytes separately. It also shows older uploads with no message reference, collection sizes where measurable, and database size when permitted. Logical data removal does not immediately shrink allocated storage.
+
+After explicit production approval, set DATA_RETENTION_ENABLED=true and deploy with the selected DATA_RETENTION_HOURS. The API gates reads immediately and creates TTL indexes named retention_message_created and retention_message_notice_created. Messages and chat notifications age independently of Render. Attachment metadata, MongoDB binaries, Cloudinary objects, completed instant calls, and receipt timestamps are reconciled on startup and in bounded periodic batches. The Cloudinary path retries failures and preserves keys with surviving references.
+
+Changing DATA_RETENTION_HOURS updates TTL durations through MongoDB collMod and may make existing data immediately eligible. Verify the database role can use that command before approving a shorter period. To stop deletion after activation, disable retention and explicitly remove only the two retention TTL indexes using authorized database administration. Atlas continues applying installed TTL indexes independently of API configuration. [MongoDB TTL indexes](https://www.mongodb.com/docs/manual/core/index-ttl/)
