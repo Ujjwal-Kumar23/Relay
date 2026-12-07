@@ -96,9 +96,6 @@ label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 600; }
 .message-meta { gap: .5rem; margin-bottom: .2rem; }
 .message-meta time, .message-meta span { font-size: .77rem; color: var(--muted); }
 .message blockquote { border-left: 2px solid var(--border); padding-left: .55rem; margin: .3rem 0; overflow-wrap: anywhere; color: var(--muted); }
-.message-actions { gap: .3rem; margin-top: .4rem; }
-.message-actions button { font-size: .77rem; padding: .18rem .4rem; }
-.message-actions [aria-pressed=true] { background: var(--hover); border-color: #36a885; }
 .back-list { display: none; }
 .line select { width: auto; }
 button:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
@@ -235,7 +232,6 @@ button:has(> svg) { display: inline-flex; align-items: center; justify-content: 
 .page { width: min(100%, 76rem); margin-inline: auto; }
 .topbar .profile-menu { min-width: 12rem; }
 .thread-header { gap: .5rem 1.1rem; }
-.message-actions button { min-height: 1.85rem; }
 .calendar-grid .calendar-day { overflow: hidden; }
 .calendar-grid .calendar-weekday { overflow: hidden; text-overflow: ellipsis; }
 .statistics .card { overflow-wrap: anywhere; }
@@ -246,7 +242,6 @@ button:has(> svg) { display: inline-flex; align-items: center; justify-content: 
   .auth-intro { display: none; }
   .workspace { grid-template-rows: 3.6rem auto minmax(0, 1fr); }
   .connection-banner { margin: .4rem .6rem; }
-  .message-actions button { min-height: 2.2rem; }
   .statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-height: 580px) {
@@ -289,7 +284,6 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 .floating-message-menu button { justify-content: start; background: transparent; color: inherit; border: 0; text-align: left; }
 .floating-message-menu button:hover { background: #47826930; }
 .reaction-picker { grid-template-columns: repeat(4, 1fr); }
-.message-actions:empty { display: none; }
 .jump-bottom { grid-row: 2; grid-column: 1; z-index: 2; justify-self: center; align-self: end; margin: .4rem; }
 .thread > .message-list { grid-row: 2; grid-column: 1; }
 .thread > .composer { grid-row: 3; grid-column: 1; }
@@ -434,7 +428,6 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 .receipt-control { border: 0; border-radius: .25rem; padding: 0 .16rem; background: transparent; color: var(--accent, #087354); font-size: inherit; }
 .thread .message-tools { position: absolute; top: 0; right: auto; left: calc(100% + .22rem); width: max-content; }
 .thread .sent-message .message-tools { right: calc(100% + .22rem); left: auto; }
-.thread .message .message-actions { margin-top: .25rem; }
 .thread .message .file-item { max-width: 100%; overflow-wrap: anywhere; }
 .composer-grid { border: 1px solid var(--border); border-radius: .75rem; background: var(--panel); padding: .3rem .45rem; }
 .composer-grid:focus-within { border-color: var(--outline); }
@@ -465,3 +458,35 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
   .thread .message-footer { padding-left: 3.55rem; }
   .composer-grid { padding: .14rem .28rem; }
 }
+
+
+.message-list { container-type: inline-size; }
+.thread .message-main { overflow: visible; }
+.thread .message:has(.reaction-badge) { margin-bottom: .85rem; }
+.reaction-badge {
+  position: absolute;
+  top: calc(100% - .42rem);
+  left: .45rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  max-inline-size: min(18rem, calc(100cqi - 3rem));
+  min-height: 1.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+  padding: .08rem .38rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 93%, #62c99d);
+  color: var(--muted);
+  box-shadow: 0 1px 3px #08372a24;
+}
+.reaction-badge::-webkit-scrollbar { display: none; }
+.reaction-badge:hover { background: var(--hover); }
+.sent-message .reaction-badge { right: .45rem; left: auto; }
+.reaction-badge-item { display: inline-flex; flex: none; align-items: center; gap: .14rem; font-size: .7rem; line-height: 1.2; }
+.reaction-badge-item > :first-child { font-size: .83rem; }
+.reaction-roster h3 { font-size: .86rem; font-weight: 650; }
+.remove-reaction { margin-inline-start: auto; }

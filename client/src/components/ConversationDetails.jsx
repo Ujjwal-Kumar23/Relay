@@ -8,7 +8,7 @@ import { useEvent } from '../context/realtime.jsx'
 import { useLoad } from '../hooks/useLoad.js'
 import { api } from '../services/api.js'
 
-function Panel({ title, close, children }) {
+export function Panel({ title, close, children, closeLabel = "Close information" }) {
   const dialog = useRef(null)
   useEffect(() => {
     const panel = dialog.current
@@ -18,7 +18,7 @@ function Panel({ title, close, children }) {
   return <dialog ref={dialog} className="conversation-panel" aria-label={title} onCancel={close}
     onClick={(event) => { if (event.target === event.currentTarget) close() }}>
     <section className="stack">
-      <header className="line split"><h2>{title}</h2><button type="button" aria-label="Close information" onClick={close}><X size={17} /></button></header>
+      <header className="line split"><h2>{title}</h2><button type="button" aria-label={closeLabel} onClick={close}><X size={17} /></button></header>
       {children}
     </section>
   </dialog>

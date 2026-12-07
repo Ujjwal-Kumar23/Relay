@@ -1,3 +1,4 @@
+import { MessageReactions } from '../components/MessageReactions.jsx'
 import { GroupDetails, MessageReceipts } from '../components/ConversationDetails.jsx'
 import { MessageActions } from '../components/MessageActions.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
@@ -452,13 +453,6 @@ function Thread({ id, current, user, refresh }) {
                   if (reason) void act(() => api.post('/reports', { message: message._id, reason }), 'Report sent')
                 }],
               ]} />
-              <div className="message-actions line">{reactions.map((emoji, index) => {
-                const people = message.reactions?.[index]
-                if (!people?.length) return null
-                const names = people.map((person) => current?.members.find((member) => member?._id === person)?.name).filter(Boolean)
-                return <button key={emoji} title={names.join(', ')} aria-label={'React ' + emoji + ', ' + people.length + ' reactions'}
-                  aria-pressed={people.includes(user.id)} onClick={() => modify(message, { emoji })}>{emoji} {people.length}</button>
-              })}</div>
             </>}
             <footer className="message-footer">
               <time dateTime={message.createdAt} title={time(message.createdAt)}>{new Date(message.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>
@@ -466,6 +460,8 @@ function Thread({ id, current, user, refresh }) {
                 ? <button className="receipt-control" type="button" onClick={() => setReceipt(message._id)}>Seen by {receipts}</button>
                 : <span>{receipts ? 'Seen' : 'Sent'}</span>)}
             </footer>
+            {!message.deletedAt && <MessageReactions emojis={reactions} reactions={message.reactions}
+              members={current?.members} user={user.id} react={(emoji) => modify(message, { emoji })} />}
           </div>
         </article></div>
       })}
