@@ -60,11 +60,50 @@ test('startup shows one centered 2.5-second splash while the app initializes', {
   }
   await first.waitFor({ state: 'detached' })
   equal(await desktop.evaluate(() => window.relayStartupElapsed), 2.5)
-  await desktop.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+  await desktop.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor()
   equal(await desktop.locator('#root').evaluate((root) => root.inert), false)
   await desktop.reload({ waitUntil: 'commit' })
   await desktop.locator('#startup-splash').waitFor()
-  await desktop.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+  await desktop.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor()
+
+  const card = desktop.getByRole('region', { name: 'Welcome back' })
+  const intro = desktop.getByRole('complementary', { name: 'Relay workspace' })
+  ok((await intro.boundingBox()).x < (await card.boundingBox()).x)
+  const glow = await card.evaluate(async (element) => {
+    const border = () => getComputedStyle(element, '::before').backgroundImage
+    const firstFrame = border()
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    return firstFrame.startsWith('conic-gradient') && border() !== firstFrame
+  })
+  equal(glow, true)
+  const email = desktop.getByLabel('Email', { exact: true })
+  const password = desktop.getByLabel('Password', { exact: true })
+  await desktop.getByRole('button', { name: 'Sign in', exact: true }).click()
+  equal(await email.evaluate((input) => input.validity.valueMissing), true)
+  await email.fill('startup@example.test')
+  await password.fill('incorrect-password')
+  await desktop.getByRole('button', { name: 'Show password' }).click()
+  equal(await password.getAttribute('type'), 'text')
+  await desktop.getByRole('button', { name: 'Hide password' }).click()
+  equal(await password.getAttribute('type'), 'password')
+  await desktop.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await desktop.getByRole('alert').waitFor()
+  await password.fill('startup-test-password')
+  await desktop.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await desktop.getByRole('heading', { name: 'Chat', exact: true }).waitFor()
+
+  const phoneLogin = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+  await phoneLogin.goto(base + '/login')
+  const phoneCard = phoneLogin.getByRole('region', { name: 'Welcome back' })
+  await phoneCard.waitFor()
+  ok((await phoneLogin.locator('.emerald-intro').boundingBox()).y < (await phoneCard.boundingBox()).y)
+  equal(await phoneCard.evaluate((element) => getComputedStyle(element).animationName), 'none')
+  equal(await phoneLogin.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await phoneLogin.getByRole('link', { name: 'Forgot password?' }).click()
+  await phoneLogin.getByRole('heading', { name: 'Reset your password', exact: true }).waitFor()
+  await phoneLogin.getByRole('link', { name: 'Back to sign in' }).click()
+  await phoneLogin.getByRole('link', { name: 'Create an account' }).click()
+  await phoneLogin.getByRole('heading', { name: 'Create account', exact: true }).waitFor()
 
   const mobile = await browser.newPage({
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', colorScheme: 'dark',

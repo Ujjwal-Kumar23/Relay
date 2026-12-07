@@ -1,0 +1,202 @@
+@property --relay-login-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.auth-page.emerald-login {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  grid-template-rows: 1fr auto;
+  gap: 1.5rem;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  color: #effcf6;
+  color-scheme: dark;
+  --error: #ffb9bf;
+  background: radial-gradient(ellipse at 24% 34%, #143d31 0, transparent 56%),
+    radial-gradient(ellipse at 87% 97%, #102c22 0, transparent 53%), linear-gradient(145deg, #081c16, #06110e);
+}
+
+.emerald-login::before, .emerald-login::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: clamp(18rem, 50vw, 52rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2f946e26, transparent 66%);
+  animation: emerald-ambient 24s ease-in-out infinite alternate;
+}
+.emerald-login::before { top: -20%; left: -10%; }
+.emerald-login::after { bottom: -35%; right: -13%; animation-delay: -12s; }
+
+.emerald-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  align-items: center;
+  gap: clamp(2rem, 8vw, 8rem);
+  width: min(100%, 67rem);
+}
+.emerald-intro { display: grid; justify-items: center; text-align: center; min-width: 0; }
+.emerald-intro h2 { font-size: clamp(2.5rem, 4.6vw, 4.5rem); line-height: .99; letter-spacing: -.065em; }
+.emerald-intro h2 span { color: #83e8bc; }
+.emerald-intro p { margin-top: 1rem; color: #aac9ba; font-size: clamp(.88rem, 1.5vw, 1.08rem); }
+.emerald-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: min(100%, 27rem);
+  aspect-ratio: 1.36;
+  margin-bottom: .65rem;
+}
+.emerald-orbit::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse, #54dc9a29, transparent 64%); }
+.emerald-ring { position: absolute; border: 1px solid #9cf0cb3d; border-radius: 50%; }
+.emerald-ring.ring-first { width: 92%; height: 56%; transform: rotate(-22deg); }
+.emerald-ring.ring-second { width: 86%; height: 65%; transform: rotate(24deg); border-color: #9cf0cb2a; }
+.emerald-ring.ring-dashed { height: 90%; aspect-ratio: 1; border-style: dashed; border-color: #9cf0cb33; animation: emerald-orbit-spin 46s linear infinite; }
+.emerald-emblem {
+  width: 32%;
+  aspect-ratio: 1;
+  z-index: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 29%;
+  border: 1px solid #a5f3d185;
+  background: linear-gradient(145deg, #43846b, #144536 48%, #0e281f);
+  box-shadow: inset 0 2px 0 #ccffdd37, inset 0 -6px 0 #061d18a1, 0 18px 30px #020e0ab0, 0 0 48px #51eaa342;
+  animation: emerald-float 5s ease-in-out infinite;
+}
+.emerald-emblem img { width: 77%; height: auto; filter: drop-shadow(0 5px 8px #02120d75); }
+.emerald-emblem::after, .emerald-login .primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, #e1fff342 48%, transparent 65%);
+  transform: translateX(-110%);
+  animation: emerald-shine 7s ease-in-out infinite;
+}
+.emerald-icon {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 13%;
+  aspect-ratio: 1;
+  color: #b6f7d8;
+  border: 1px solid #a7e7cd52;
+  border-radius: 28%;
+  background: linear-gradient(145deg, #326450ed, #132d25ed);
+  box-shadow: inset 0 1px 0 #c1ffe028, 0 8px 22px #030f0b80;
+  animation: emerald-float var(--icon-duration, 6s) ease-in-out var(--icon-delay, 0s) infinite;
+}
+.emerald-icon svg { width: 45%; height: 45%; stroke-width: 1.65; }
+.icon-chat { top: 19%; left: 11%; --icon-delay: -2.2s; }
+.icon-video { top: 13%; right: 12%; --icon-duration: 7s; --icon-delay: -1.2s; }
+.icon-team { bottom: 12%; left: 15%; --icon-duration: 6.6s; --icon-delay: -4s; }
+.icon-send { right: 10%; bottom: 16%; --icon-duration: 5.8s; --icon-delay: -3s; }
+.icon-chat::after, .emerald-particle {
+  position: absolute;
+  width: .32rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #9dffd1;
+  box-shadow: 0 0 9px #76efb7;
+}
+.icon-chat::after { content: ""; top: 20%; right: 17%; }
+.emerald-particle { animation: emerald-twinkle 4s ease-in-out infinite alternate; }
+.particle-first { left: 23%; top: 8%; }
+.particle-second { right: 4%; top: 46%; animation-delay: -1.5s; }
+.particle-third { left: 7%; bottom: 28%; animation-delay: -3s; }
+
+.emerald-login .auth-card {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  gap: 1.45rem;
+  padding: clamp(1.55rem, 4vw, 2.65rem);
+  border: 1px solid #6eaf943c;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #1a362df2, #10241de8 63%, #10261deb);
+  box-shadow: 0 24px 64px #020b0780, 0 0 24px #79ffbb0d;
+  animation: emerald-enter 1.3s cubic-bezier(.2,.65,.3,1) both, emerald-border 6s linear infinite;
+}
+.emerald-login .auth-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.75px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--relay-login-angle), #4f9c7629 0%, #4f9c7659 65%, #68d7a4 85%, #d9ffec 92%, #8ae8bb 95%, #4f9c7629 100%);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.emerald-login .auth-card h1 { font-size: clamp(1.9rem, 4vw, 2.4rem); line-height: 1.1; }
+.emerald-login .wordmark { width: fit-content; }
+.emerald-subtitle { color: #b1c8bd; margin-top: .45rem; font-size: .95rem; }
+.emerald-login .auth-card form { gap: 1.05rem; }
+.emerald-input { position: relative; display: block; }
+.emerald-input > svg { position: absolute; left: .86rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: #93b9a7; pointer-events: none; }
+.emerald-login .emerald-input input {
+  min-height: 3.1rem;
+  padding-inline-start: 2.55rem;
+  background: #0b2019;
+  border-color: #345648;
+  border-radius: .72rem;
+  font-size: 1rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+.emerald-login .emerald-input input:focus { outline: none; border-color: #8de3bb; box-shadow: 0 0 0 3px #7fe4b62e; }
+.emerald-login .password-field button { min-width: 2.75rem; min-height: 2.75rem; background: transparent; color: #aad3bf; }
+.emerald-login .password-field button:hover { color: #e0ffef; }
+.emerald-login .auth-links { color: #a9f0cd; }
+.emerald-login .auth-links a { display: inline-flex; align-items: center; min-height: 2.75rem; text-underline-offset: .22em; }
+.emerald-login .primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  position: relative;
+  overflow: hidden;
+  min-height: 3.1rem;
+  border-color: #9cf5cc;
+  border-radius: .72rem;
+  color: #09261a;
+  background: linear-gradient(105deg, #76deb0, #adf6d2);
+  transition: transform .2s, box-shadow .2s;
+}
+.emerald-login .primary:hover:enabled { transform: translateY(-2px); box-shadow: 0 6px 22px #86f9c342; }
+.emerald-login .primary::after { animation-delay: -2s; }
+.emerald-footer { color: #a1baad; font-size: .67rem; font-weight: 650; letter-spacing: .2em; text-align: center; }
+
+@keyframes emerald-border { to { --relay-login-angle: 360deg; } }
+@keyframes emerald-enter { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes emerald-float { 0%, 100% { transform: translateY(3px) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+@keyframes emerald-shine { 0%, 55% { transform: translateX(-110%); } 78%, 100% { transform: translateX(110%); } }
+@keyframes emerald-orbit-spin { to { transform: rotate(360deg); } }
+@keyframes emerald-ambient { to { transform: translate(23%, 16%) scale(1.18); } }
+@keyframes emerald-twinkle { from { opacity: .3; } to { opacity: .87; } }
+
+@media (max-width: 720px) {
+  .auth-page.emerald-login { gap: 1rem; padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+  .emerald-layout { grid-template-columns: minmax(0, 1fr); max-width: 26rem; gap: 1.3rem; }
+  .emerald-orbit { width: min(100%, 12rem); margin-bottom: .25rem; }
+  .emerald-intro h2 { font-size: clamp(1.65rem, 7vw, 2.25rem); }
+  .emerald-intro p { margin-top: .5rem; }
+  .emerald-login .auth-card { gap: 1rem; }
+  .emerald-login .auth-card form { gap: .85rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emerald-login *, .emerald-login::before, .emerald-login::after, .emerald-login *::before, .emerald-login *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .emerald-login .primary:hover:enabled { transform: none; }
+}

@@ -57,7 +57,7 @@ test('capture Relay portfolio screenshots with an isolated fictional workspace',
     await page.screenshot({ path: join(directory, name + '.png'), animations: 'disabled' })
   }
   await page.goto(base + '/login')
-  await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor()
   await capture('sign-in')
   await page.getByLabel('Email', { exact: true }).fill('maya@relay.example')
   await page.getByLabel('Password', { exact: true }).fill(password)
