@@ -298,7 +298,7 @@ test('workspace permissions, private realtime, meetings, reminders, files and mo
     const [report] = await a('/admin/audit?reports=true').then((response) => response.json())
     equal(report.message.body, 'private edited message')
     equal((await a('/admin/reports/' + report._id, 'PATCH', { remove: true })).status, 204)
-    equal((await b('/conversations/' + conversation + '/messages').then((response) => response.json())).messages.find((item) => item._id === message).body, '')
+    equal((await b('/conversations/' + conversation + '/messages').then((response) => response.json())).messages.find((item) => item._id === message), undefined)
     equal((await a('/admin/users/' + Casey.user.id, 'PATCH', { disabled: true })).status, 200)
     equal((await c('/auth/me')).status, 401)
     const audit = await a('/admin/audit').then((response) => response.json())

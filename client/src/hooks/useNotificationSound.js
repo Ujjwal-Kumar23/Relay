@@ -182,6 +182,11 @@ export function useNotificationSound(user, path, navigate) {
           notice.data.path === '/chat/' + event.id && notice.timestamp <= Date.parse(event.at)))).catch(() => {})
     }
   })
+  useEvent('conversation', (event) => {
+    if (prefs.desktop && (event.removed || event.clearedAt)) void closeMatchingDesktop((notice) =>
+      notice.data?.account === user.id && notice.data.path === '/chat/' + event.id &&
+      (event.removed || notice.timestamp <= Date.parse(event.clearedAt))).catch(() => {})
+  })
   useEvent('retention', (cutoff) => {
     if (prefs.desktop && cutoff) void closeMatchingDesktop((notice) => notice.tag.startsWith('message-') &&
       notice.data?.account === user.id && notice.timestamp <= Date.parse(cutoff)).catch(() => {})

@@ -160,3 +160,12 @@ Relay submits desktop alerts to the operating system through the Notifications A
 
 
 If alerts are missing, open **Settings ? Notifications ? Delivery diagnostics** and use **Send test notification**. Diagnostics show the permission, service worker activation, Socket.io category, suppression reason and whether the browser accepted submission. They exclude message text, conversation IDs and tokens. Windows controls whether accepted alerts appear as banners or in Notification Center. Check **Settings ? System ? Notifications** for the browser and for Windows Do not disturb.
+
+
+### Chat receipts and management
+
+Sent messages appear on the right with Sent or Seen in direct chats. For groups, the author can open Seen by to view individual readers and the first recorded read time. Existing messages can show a reader without a timestamp when only an older conversation read marker is available.
+
+Delete chat clears the requesting member's history and hides it from search, unread counts and files. A new message returns the conversation to the chat list. Group information includes the roster, roles and presence, and administrators can manage membership and the group picture. Leave group removes personal membership. Delete group revokes access for everyone and keeps a deletion marker while existing communication records age out under the retention policy.
+
+[Previous desktop chat](docs/screenshots/notification-banner.png) ? [Updated desktop](docs/screenshots/chat-bubbles-desktop.png) ? [Updated mobile](docs/screenshots/chat-bubbles-mobile.png) ? [Group members](docs/screenshots/chat-group-members.png) ? [Group receipts](docs/screenshots/chat-group-receipts.png)

@@ -27,7 +27,7 @@ export async function channelIds(userId) {
 }
 
 export async function conversationFilter(userId) {
-  return { $or: [{ members: userId, kind: { $in: ['direct', 'group'] } }, { channel: { $in: await channelIds(userId) } }] }
+  return { groupDeletedAt: null, $or: [{ members: userId, kind: { $in: ['direct', 'group'] } }, { channel: { $in: await channelIds(userId) } }] }
 }
 
 export async function conversationAccess(conversationId, userId) {
@@ -46,4 +46,24 @@ export async function conversationAudience(conversation) {
 
 export function searchTerm(value) {
   return String(value || '').trim().slice(0, 100).replace(/[.*+?^$${}()|[\]\\]/g, '\\$&')
+}
+
+export function clearedAt(conversation, user) {
+  return conversation.clearedAt?.get?.(String(user)) ?? conversation.clearedAt?.[String(user)]
+}
+
+export function visibleHistory(conversation, user, age = {}) {
+  const cleared = clearedAt(conversation, user)
+  if (!cleared) return age
+  const cutoff = age.createdAt?.$gt
+  return { createdAt: { $gt: cutoff && cutoff > cleared ? cutoff : cleared } }
+}
+
+export async function historyClauses(ids, user) {
+  const rows = await Conversation.find({ _id: { $in: ids }, groupDeletedAt: null, ['clearedAt.' + user]: { $exists: true } })
+    .select('clearedAt').lean()
+  return [
+    { conversation: { $in: ids, $nin: rows.map(({ _id }) => _id) } },
+    ...rows.map((row) => ({ conversation: row._id, ...visibleHistory(row, user) })),
+  ]
 }

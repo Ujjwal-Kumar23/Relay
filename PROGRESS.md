@@ -145,3 +145,10 @@
 - Removed stale foreground locks from notification routing and check the browser's current client focus and visibility.
 - Submit through the activated root service worker registration and record delivery only after browser acceptance. Failed submissions remain retryable.
 - Added bounded worker startup, per-alert cross-tab coordination, and redacted delivery diagnostics.
+
+
+## Chat interface and conversation management
+
+- Added compact desktop headers, aligned chat bubbles and a unified composer while preserving the mobile menus.
+- Added direct Sent and Seen states and author-only group receipt details with first-recorded timestamps.
+- Added personal chat clearing, group membership administration, group pictures, and group access revocation. Existing accounts and the retention policy remain in use.

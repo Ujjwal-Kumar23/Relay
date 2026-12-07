@@ -32,6 +32,8 @@ export const Conversation = model('Conversation', {
   kind: { type: String, enum: ['direct', 'group', 'channel'], required: true },
   members: [ref('User')], directKey: String, channel: ref('Channel', false), creator: ref('User'),
   pinnedBy: [ref('User')], archivedBy: [ref('User')], mutedBy: [ref('User')],
+  avatar: String, avatarData: { type: Buffer, select: false }, avatarMime: { type: String, select: false },
+  groupDeletedAt: Date, groupAdmins: [ref('User')], clearedAt: { type: Map, of: Date, default: {} },
   reads: { type: Map, of: Date, default: {} },
 }, [[{ members: 1, updatedAt: -1 }], [{ directKey: 1 }, { unique: true, sparse: true }], [{ channel: 1 }, { unique: true, sparse: true }]])
 
@@ -40,6 +42,7 @@ export const Message = model('Message', {
   replyTo: ref('Message', false), attachments: [ref('Attachment')], pinned: Boolean,
   editedAt: Date, deletedAt: Date, announcement: Boolean,
   forwarded: Boolean,
+  readBy: { type: Map, of: Date, select: false },
   reactions: { type: Map, of: [ref('User')], default: {} },
 }, [[{ conversation: 1, _id: -1 }], [{ conversation: 1, deletedAt: 1, createdAt: -1 }], [{ attachments: 1, createdAt: -1 }]])
 

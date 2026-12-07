@@ -29,6 +29,9 @@ export function useLoad(path) {
   }
   useEvent('retention', refreshRetainedData)
   useEvent('connect', refreshRetainedData)
+  useEvent('conversation', (event) => {
+    if (path && /^\/(files|search)(?:\?|$)/.test(path) && (event.removed || event.clearedAt)) reload()
+  })
 
   return { ...(result.path === path && result), loading: Boolean(path && (result.path !== path || result.version !== version)), reload }
 }

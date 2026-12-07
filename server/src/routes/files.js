@@ -6,7 +6,7 @@ import { rateLimit } from 'express-rate-limit'
 import multer from 'multer'
 import { Attachment, Conversation, Message } from '../models/index.js'
 import { HttpError, id, parse } from '../middleware/http.js'
-import { conversationAccess, conversationFilter, same, searchTerm } from '../services/access.js'
+import { conversationAccess, conversationFilter, historyClauses, same, searchTerm, visibleHistory } from '../services/access.js'
 import { imageTypes } from '../services/images.js'
 
 export const maxFileSize = 8 * 1024 * 1024
@@ -19,8 +19,10 @@ const supported = new Set([...imageTypes, 'application/pdf',
 const summary = 'name mime size conversation owner createdAt'
 
 export async function visibleFiles(user, conversations) {
-  const shared = await Message.distinct('attachments', { ...liveContent(), conversation: { $in: conversations }, deletedAt: null, 'attachments.0': { $exists: true } })
-  return { ...liveContent(), conversation: { $in: conversations }, $or: [{ owner: user }, { _id: { $in: shared } }] }
+  const history = await historyClauses(conversations, user)
+  const shared = await Message.distinct('attachments', { ...liveContent(), $or: history, deletedAt: null, 'attachments.0': { $exists: true } })
+  return { ...liveContent(), conversation: { $in: conversations },
+    $or: [{ owner: user, $or: history }, { _id: { $in: shared } }] }
 }
 
 export function fileRoutes(storage) {
@@ -66,8 +68,10 @@ export function fileRoutes(storage) {
   router.get('/files/:fileId/content', async (req, res) => {
     const file = await Attachment.findOne({ _id: parse(id, req.params.fileId), ...liveContent() })
     if (!file) throw new HttpError(404, 'Attachment not found')
-    await conversationAccess(file.conversation, req.user.id)
-    if (!same(file.owner, req.user.id) && !await Message.exists({ ...liveContent(), conversation: file.conversation, attachments: file.id, deletedAt: null })) {
+    const conversation = await conversationAccess(file.conversation, req.user.id)
+    const age = visibleHistory(conversation, req.user.id, liveContent())
+    const ownVisible = same(file.owner, req.user.id) && (!age.createdAt?.$gt || file.createdAt > age.createdAt.$gt)
+    if (!ownVisible && !await Message.exists({ ...age, conversation: file.conversation, attachments: file.id, deletedAt: null })) {
       throw new HttpError(404, 'Attachment not found')
     }
     const blob = await Attachment.findOne({ _id: file.id, ...liveContent() }).select('+data')

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { ActivityLog, Attachment, Channel, Conversation, Meeting, Message, Session, Team, User } from '../models/index.js'
 import { HttpError, id, parse, text } from '../middleware/http.js'
 import { admin, publicUser } from '../services/auth.js'
-import { conversationAccess, conversationAudience, same, searchTerm } from '../services/access.js'
+import { conversationAccess, conversationAudience, same, searchTerm, visibleHistory } from '../services/access.js'
 import { audit } from '../services/activity.js'
 
 export function adminRoutes(events) {
@@ -14,7 +14,9 @@ export function adminRoutes(events) {
     const input = parse(z.object({ message: id, reason: text(500) }), req.body)
     const message = await Message.findOne({ ...liveContent(), _id: input.message, deletedAt: null })
     if (!message) throw new HttpError(404, 'Message not found')
-    await conversationAccess(message.conversation, req.user.id)
+    const conversation = await conversationAccess(message.conversation, req.user.id)
+    const cutoff = visibleHistory(conversation, req.user.id).createdAt?.$gt
+    if (cutoff && message.createdAt <= cutoff) throw new HttpError(404, 'Message not found')
     await audit(req.user.id, 'content.report', message.id, input.reason)
     res.sendStatus(201)
   })

@@ -414,3 +414,54 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 }
 
 .profile summary span.presence-avatar { display: inline-flex; }
+
+
+.thread-header { min-height: 58px; padding-block: .3rem; gap: .5rem; }
+.desktop-thread-actions { gap: .35rem; }
+.desktop-thread-actions > button { min-height: 2.1rem; padding: .28rem .55rem; }
+.group-title, .group-count { display: block; border: 0; padding: 0; background: transparent; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-count { font-size: .74rem; }
+.group-title:hover, .group-count:hover, .receipt-control:hover { background: transparent; text-decoration: underline; }
+.thread .message { position: relative; align-items: end; padding: .22rem 0; border: 0; gap: .4rem; }
+.thread .grouped-message { padding-top: 0; }
+.thread .sent-message { justify-content: end; }
+.thread .message-main { flex: 0 1 auto; width: fit-content; min-width: 5rem; max-width: min(76%, 46rem); position: relative; padding: .45rem .65rem .28rem; border: 1px solid var(--border); border-radius: .85rem .85rem .85rem .3rem; background: var(--surface); }
+.thread .sent-message .message-main { background: #d8f2e4; border-color: #c2e5d2; border-radius: .85rem .85rem .3rem .85rem; }
+[data-theme="dark"] .thread .sent-message .message-main { background: #1d4739; border-color: #376252; }
+.thread .message-meta { position: static; clip-path: none; width: auto; height: auto; min-height: 0; padding: 0; }
+.message-meta:empty, .message-main > p:empty { display: none; }
+.message-footer { display: flex; align-items: center; justify-content: end; gap: .42rem; min-height: 1rem; font-size: .68rem; color: var(--muted); margin-top: .18rem; }
+.receipt-control { border: 0; border-radius: .25rem; padding: 0 .16rem; background: transparent; color: var(--accent, #087354); font-size: inherit; }
+.thread .message-tools { position: absolute; top: 0; right: auto; left: calc(100% + .22rem); width: max-content; }
+.thread .sent-message .message-tools { right: calc(100% + .22rem); left: auto; }
+.thread .message .message-actions { margin-top: .25rem; }
+.thread .message .file-item { max-width: 100%; overflow-wrap: anywhere; }
+.composer-grid { border: 1px solid var(--border); border-radius: .75rem; background: var(--panel); padding: .3rem .45rem; }
+.composer-grid:focus-within { border-color: var(--outline); }
+.composer-grid textarea { background: transparent; border: 0; outline: 0; max-height: min(9rem, 25dvh); resize: none; }
+.composer-grid textarea:focus-visible { outline: none; }
+.chat-menu .danger, .mobile-panel .danger { color: var(--error); background: transparent; border-color: transparent; }
+.chat-menu .danger:hover, .mobile-panel .danger:hover { color: var(--error); background: var(--hover); }
+.conversation-panel { position: fixed; inset: 0; margin: auto; width: min(35rem, calc(100% - 1.2rem)); max-height: min(85dvh, 50rem); overflow: auto; padding: 0; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: .9rem; box-shadow: 0 16px 55px #0004; }
+.conversation-panel::backdrop { background: #05241a75; }
+.conversation-panel > section { padding: .8rem; }
+.conversation-roster { display: grid; gap: .35rem; }
+.conversation-roster li { padding: .35rem 0; border-bottom: 1px solid var(--border); }
+.conversation-roster .roster-name { flex: 1; min-width: 6rem; overflow-wrap: anywhere; }
+.roster-name small { display: block; }
+@media (min-width: 701px) {
+  .composer-grid { position: relative; padding-bottom: .38rem; gap: .08rem; }
+  .composer-grid .composer-send { position: absolute; bottom: .34rem; right: .42rem; }
+  .composer-grid .composer-controls { padding-right: 3rem; }
+  .composer-grid .composer-editor { flex: 1; }
+}
+@media (max-width: 700px) {
+  .thread-header { min-height: 48px; padding-block: .2rem; }
+  .thread .message-main { max-width: 88%; }
+  .thread .message:has(.message-tools) .message-meta { min-height: 0; padding: 0; }
+  .thread .grouped-message:has(.message-tools) .message-main { padding-right: .65rem; }
+  .thread .message-tools { position: static; margin: 0 0 -.93rem; left: auto; right: auto; }
+  .thread .message-tools button { min-height: 1.65rem; min-width: 1.65rem; }
+  .thread .message-footer { padding-left: 3.55rem; }
+  .composer-grid { padding: .14rem .28rem; }
+}
