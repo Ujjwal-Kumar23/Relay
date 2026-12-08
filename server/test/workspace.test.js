@@ -3,9 +3,11 @@ import { equal, deepEqual, ok } from 'node:assert/strict'
 import { test } from 'node:test'
 import { io } from 'socket.io-client'
 import { fixture } from '../test-support/fixture.js'
-import { User } from '../src/models/index.js'
+import { Attachment, Invitation, Message, Team, User } from '../src/models/index.js'
 import { notify } from '../src/services/activity.js'
 import { deliverReminders } from '../src/services/reminders.js'
+import { purgeDeletedTeams } from '../src/services/team-deletion.js'
+import { createStorage } from '../src/services/storage.js'
 
 const password = 'only-a-test-password'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64')
@@ -146,6 +148,57 @@ test('workspace permissions, private realtime, meetings, reminders, files and mo
     equal((await b('/conversations/' + general + '/messages', 'POST', { body: 'Launch date', announcement: true })).status, 201)
     equal((await a(path + '/members/' + Blake.user.id, 'DELETE')).status, 204)
     equal((await b('/conversations/' + general + '/messages')).status, 404)
+  })
+
+  await context.test('Team owners can create, edit and delete a team and manage its members', async () => {
+    const form = new FormData()
+    form.set('team', JSON.stringify({ name: 'Engineering', members: [Blake.user.id, Blake.user.id, Alex.user.id] }))
+    form.set('avatar', new Blob([png], { type: 'image/png' }), 'team.png')
+    const created = await a('/teams', 'POST', form)
+    equal(created.status, 201)
+    const record = await created.json()
+    equal(record.avatarData, undefined)
+    deepEqual(record.members.map(({ role }) => role), ['owner', 'member'])
+    const path = '/teams/' + record._id
+    equal((await c(record.avatar)).status, 404)
+    deepEqual(Buffer.from(await (await b(record.avatar)).arrayBuffer()), png)
+    equal((await a(path + '/membership', 'DELETE')).status, 403)
+    equal((await b(path, 'DELETE')).status, 403)
+    equal((await b(path, 'PATCH', { name: 'No' })).status, 403)
+    equal((await b(path + '/members', 'POST', { members: [Casey.user.id] })).status, 403)
+    equal((await a(path, 'PATCH', { name: 'Platform', description: 'Workspace engineering' })).status, 200)
+    equal((await b(path).then((response) => response.json())).team.name, 'Platform')
+    const joined = once(outsider, 'team')
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const added = await a(path + '/members', 'POST', { members: [Casey.user.id] })
+      equal(added.status, 200)
+      equal((await added.json()).members.length, 3)
+    }
+    equal((await joined)[0].id, record._id)
+    equal((await c(path + '/membership', 'DELETE')).status, 204)
+    equal((await c(path)).status, 404)
+    equal((await a(path + '/invitations', 'POST', { user: Casey.user.id })).status, 201)
+    equal((await a(path + '/channels', 'POST', { name: 'General' })).status, 201)
+    const { channels: [room] } = await a(path).then((response) => response.json())
+    const channelPath = '/conversations/' + room.conversation
+    const file = new FormData()
+    file.set('file', new Blob([png], { type: 'image/png' }), 'team-file.png')
+    const asset = await b('/files/' + room.conversation, 'POST', file).then((response) => response.json())
+    equal((await b(channelPath + '/messages', 'POST', { body: 'Team history', attachments: [asset._id] })).status, 201)
+    const removed = once(participant, 'team')
+    equal((await a(path, 'DELETE')).status, 204)
+    deepEqual((await removed)[0], { id: record._id, removed: true })
+    equal((await b(path)).status, 404)
+    equal((await b(channelPath)).status, 404)
+    equal((await b('/files/' + asset._id + '/content')).status, 404)
+    equal((await c('/invitations').then((response) => response.json())).some((invite) => invite.team?._id === record._id), false)
+    await purgeDeletedTeams(createStorage(), Date.now() + 61_000)
+    equal(await Team.exists({ _id: record._id }), null)
+    equal(await Invitation.exists({ team: record._id }), null)
+    equal(await Message.exists({ conversation: room.conversation }), null)
+    equal(await Attachment.exists({ _id: asset._id }), null)
+    equal((await a('/conversations/' + conversation)).status, 200)
+    equal((await b('/auth/me')).status, 200)
   })
 
   await context.test('Phase 6 authenticated signal routing, call roster and leave events', async () => {

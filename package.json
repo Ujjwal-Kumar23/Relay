@@ -14,7 +14,7 @@
     "build": "npm run build -w client",
     "lint": "eslint client server",
     "test": "npm test -w server",
-    "test:browser": "node --test server/browser/workspace.js server/browser/notifications.js server/browser/startup.js"
+    "test:browser": "node --test server/browser/workspace.js server/browser/notifications.js server/browser/startup.js server/browser/teams.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

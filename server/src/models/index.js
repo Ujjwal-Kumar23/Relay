@@ -48,8 +48,10 @@ export const Message = model('Message', {
 
 export const Team = model('Team', {
   name: names(100), description: { type: String, maxlength: 500 }, owner: ref('User'),
+  avatar: String, avatarData: { type: Buffer, select: false }, avatarMime: { type: String, select: false },
+  deletedAt: Date,
   members: [{ _id: false, user: ref('User'), role: { type: String, enum: ['owner', 'admin', 'member'], required: true } }],
-}, [[{ 'members.user': 1 }]])
+}, [[{ 'members.user': 1 }], [{ deletedAt: 1 }]])
 
 export const Channel = model('Channel', {
   team: ref('Team'), name: names(100), private: { type: Boolean, default: false }, members: [ref('User')],

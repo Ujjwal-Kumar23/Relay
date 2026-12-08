@@ -3,10 +3,11 @@ import { useLoad } from '../hooks/useLoad.js'
 import { Avatar } from './Avatar.jsx'
 import { LoadState } from './States.jsx'
 
-export function People({ selected, onChange, roster, legend = 'People' }) {
+export function People({ selected, onChange, roster, exclude = [], legend = 'People' }) {
   const [query, setQuery] = useState('')
   const result = useLoad(roster ? null : '/people?q=' + encodeURIComponent(query))
-  const people = roster?.filter((user) => user.name.toLowerCase().includes(query.toLowerCase())) || result.data || []
+  const people = (roster?.filter((user) => user.name.toLowerCase().includes(query.toLowerCase())) || result.data || [])
+    .filter((user) => !exclude.includes(user._id))
   return <fieldset className="people">
     <legend>{legend}{selected.length > 0 && ' (' + selected.length + ')'}</legend>
     <input aria-label={'Search ' + legend.toLowerCase()} placeholder="Search by name" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />

@@ -9,6 +9,7 @@ import mongoose from 'mongoose'
 import { createMailer } from './services/mail.js'
 import { createApp } from './app.js'
 import { createAuth } from './services/auth.js'
+import { startTeamDeletion } from './services/team-deletion.js'
 
 const port = Number(process.env.PORT ?? 4000)
 const clientOrigin = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173'
@@ -31,6 +32,7 @@ const app = createApp({
 const server = createServer(app)
 events.attach(server)
 startReminders(events)
+startTeamDeletion(storage)
 const retention = retentionConfig()
 const reportRetention = process.env.DATA_RETENTION_REPORT === 'true'
 startRetention(retention, storage, events, { report: reportRetention })

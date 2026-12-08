@@ -14,7 +14,7 @@ export async function activeUsers(values) {
 }
 
 export async function teamAccess(teamId, userId, allowed) {
-  const team = await Team.findOne({ _id: teamId, 'members.user': userId })
+  const team = await Team.findOne({ _id: teamId, deletedAt: null, 'members.user': userId })
   if (!team) throw new HttpError(404, 'Team not found')
   const role = team.members.find((member) => same(member.user, userId)).role
   if (allowed && !allowed.includes(role)) throw new HttpError(403, 'Team management permission required')
@@ -22,7 +22,7 @@ export async function teamAccess(teamId, userId, allowed) {
 }
 
 export async function channelIds(userId) {
-  const teams = await Team.find({ 'members.user': userId }).distinct('_id')
+  const teams = await Team.find({ deletedAt: null, 'members.user': userId }).distinct('_id')
   return Channel.find({ team: { $in: teams }, $or: [{ private: false }, { members: userId }] }).distinct('_id')
 }
 
@@ -40,7 +40,7 @@ export async function conversationAudience(conversation) {
   if (conversation.kind !== 'channel') return conversation.members
   const channel = await Channel.findById(conversation.channel)
   if (!channel) return []
-  const team = await Team.findById(channel.team)
+  const team = await Team.findOne({ _id: channel.team, deletedAt: null })
   return (team?.members ?? []).map((member) => member.user).filter((user) => !channel.private || includes(channel.members, user))
 }
 

@@ -279,7 +279,7 @@ export function chatRoutes(events) {
     if (input.announcement) {
       const { Channel, Team } = await import('../models/index.js')
       const channel = await Channel.findById(req.conversation.channel)
-      if (!channel || !await Team.exists({ _id: channel.team, members: { $elemMatch: { user: req.user.id, role: { $in: ['owner', 'admin'] } } } })) {
+      if (!channel || !await Team.exists({ _id: channel.team, deletedAt: null, members: { $elemMatch: { user: req.user.id, role: { $in: ['owner', 'admin'] } } } })) {
         throw new HttpError(403, 'Only team managers can post announcements')
       }
     }

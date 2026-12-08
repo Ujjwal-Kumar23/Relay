@@ -67,14 +67,14 @@ export function adminRoutes(events) {
   })
   router.get('/admin/teams', async (req, res) => {
     const term = searchTerm(req.query.q)
-    const teams = await Team.find(term ? { name: new RegExp(term, 'i') } : {}).sort('name').limit(100)
+    const teams = await Team.find({ deletedAt: null, ...(term && { name: new RegExp(term, 'i') }) }).sort('name').limit(100)
     const channels = await Channel.find({ team: { $in: teams.map((team) => team.id) } }).select('name team private')
     res.json(teams.map((team) => ({ _id: team.id, name: team.name, members: team.members.length,
       channels: channels.filter((channel) => same(channel.team, team.id)) })))
   })
   router.patch('/admin/teams/:teamId', async (req, res) => {
     const fields = parse(z.object({ name: text(100) }), req.body)
-    const team = await Team.findByIdAndUpdate(parse(id, req.params.teamId), fields, { returnDocument: 'after' })
+    const team = await Team.findOneAndUpdate({ _id: parse(id, req.params.teamId), deletedAt: null }, fields, { returnDocument: 'after' })
     if (!team) throw new HttpError(404, 'Team not found')
     events.publish(team.members.map((member) => member.user), 'team', { id: team.id })
     await audit(req.user.id, 'admin.team.rename', team.id, fields.name)
