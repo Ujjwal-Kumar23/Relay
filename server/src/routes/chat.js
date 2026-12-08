@@ -389,7 +389,7 @@ function publishNew(events, req, audience, message) {
   const mentions = mentionIds(message.body)
   const payload = {
     id: req.conversation.id, message: message.id, sender: req.user.name,
-    kind: req.conversation.kind, title: req.conversation.title, at: message.createdAt,
+    kind: isChannel(req.conversation) ? 'channel' : req.conversation.kind, title: req.conversation.title, at: message.createdAt,
     preview: message.body.replace(/@\{[a-f\d]{24}\}/gi, '@member').slice(0, 120),
   }
   events.publish(recipients.filter((user) => !mentions.has(String(user))), 'new-message', payload)

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 export const categories = {
-  direct: 'Direct messages', group: 'Group messages', channel: 'Team channel messages', mention: 'Mentions',
+  direct: 'Direct messages', group: 'Group messages', channel: 'Channel messages', mention: 'Mentions',
   audio: 'Incoming audio calls', video: 'Incoming video calls', meeting: 'Meeting notifications',
   reminder: 'Calendar reminders', activity: 'Important activity',
 }
