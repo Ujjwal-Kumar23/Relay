@@ -7,7 +7,7 @@ import { useConnection, useEvent } from '../context/realtime.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, CalendarDays, Files, Menu, MessagesSquare, Search, Settings, Shield, Users, Video } from 'lucide-react'
+import { Bell, CalendarDays, Files, Menu, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Shield, Users, Video } from 'lucide-react'
 import { api, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
 import { useFeedback } from '../context/feedback.jsx'
@@ -27,6 +27,9 @@ export function Workspace() {
   const [query, setQuery] = useState('')
   const search = useRef(null)
   const [onboarding, showOnboarding] = useState(false)
+  const [railHidden, setRailHidden] = useState(() => {
+    try { return localStorage.getItem('relay.railHidden') === 'true' } catch { return false }
+  })
   useNotificationSound(user, location.pathname, navigate)
   useEffect(() => {
     const handler = (event) => {
@@ -59,7 +62,8 @@ export function Workspace() {
   const counts = { Chat: unread?.chat, Teams: unread?.teams, Activity: activity.data?.unread }
   const nav = user.role === 'admin' ? [...destinations, ['/admin', 'Admin', Shield]] : destinations
 
-  const navigation = (mobile = false) => <nav className={mobile ? 'mobile-links' : 'rail'} aria-label="Workspace">
+  const navigation = (mobile = false) => <nav className={mobile ? 'mobile-links' : 'rail'} aria-label="Workspace"
+    id={mobile ? undefined : 'workspace-rail'} inert={!mobile && railHidden} aria-hidden={!mobile && railHidden ? true : undefined}>
     {nav.map(([path, label, Icon]) => <NavLink key={path} to={path} end={path === '/'}
       className={({ isActive }) => isActive || (label === 'Chat' && location.pathname.startsWith('/chat/')) ? 'active' : undefined}
       aria-label={label} aria-description={counts[label] > 0 ? counts[label] + ' unread' : undefined}
@@ -76,7 +80,13 @@ export function Workspace() {
     navigate('/login')
   }
 
-  return <div className="workspace" data-theme={user.theme}>
+  function toggleRail() {
+    const hidden = !railHidden
+    setRailHidden(hidden)
+    try { localStorage.setItem('relay.railHidden', String(hidden)) } catch { /* Keep the current tab usable when storage is unavailable. */ }
+  }
+
+  return <div className="workspace" data-theme={user.theme} data-rail-hidden={railHidden}>
     <a className="skip" href="#content">Skip to content</a>
     <header className="topbar">
       <details className="mobile-navigation">
@@ -85,7 +95,14 @@ export function Workspace() {
         </summary>
         {navigation(true)}
       </details>
-      <Link to="/" className="wordmark"><img className="relay-mark" src="/relay.svg" width="32" height="32" alt="" /> Relay</Link>
+      <div className="workspace-brand">
+        <Link to="/" className="wordmark"><img className="relay-mark" src="/relay.svg" width="32" height="32" alt="" /> Relay</Link>
+        <button type="button" className="rail-toggle" aria-controls="workspace-rail" aria-expanded={!railHidden}
+          aria-label={railHidden ? 'Show navigation' : 'Hide navigation'} title={railHidden ? 'Show navigation' : 'Hide navigation'} onClick={toggleRail}>
+          {railHidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          {railHidden && menuCount > 0 && <span className="rail-count" aria-hidden="true">{badgeText(menuCount)}</span>}
+        </button>
+      </div>
       <form className="search" role="search" onSubmit={(event) => {
         event.preventDefault()
         if (query.trim()) navigate('/search?q=' + encodeURIComponent(query.trim()))

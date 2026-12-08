@@ -15,6 +15,7 @@ import { AuthPage } from './pages/Auth.jsx'
 import { Settings } from './pages/Settings.jsx'
 import { Empty } from './components/States.jsx'
 import './styles.css'
+import './layouts/WorkspaceGlass.css'
 
 const Admin = lazy(() => import('./pages/Admin.jsx').then((module) => ({ default: module.Admin })))
 const Activity = lazy(() => import('./pages/Activity.jsx').then((module) => ({ default: module.Activity })))
