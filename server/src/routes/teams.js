@@ -7,6 +7,8 @@ import { HttpError, id, parse, text } from '../middleware/http.js'
 import { activeUsers, cardFields, includes, same, teamAccess } from '../services/access.js'
 import { audit, notify } from '../services/activity.js'
 import { detectImage } from '../services/images.js'
+import { channelConversation, ensureGeneralChannel, generalName, restrictChannelMeetings } from '../services/channels.js'
+import { unreadByConversation } from '../services/unread.js'
 
 const managers = ['owner', 'admin']
 const teamInput = z.object({ name: text(100), description: z.string().trim().max(500).default('') })
@@ -26,6 +28,7 @@ export function teamRoutes(events) {
       members: [{ user: req.user.id, role: 'owner' }, ...roster] })
     team.set(await avatarFields(req, team.id))
     await team.save()
+    await channelConversation(await ensureGeneralChannel(team), team.owner)
     await audit(req.user.id, 'team.create', team.id)
     publishTeam(events, team)
     res.status(201).json(publicTeam(team))
@@ -61,13 +64,16 @@ export function teamRoutes(events) {
   })
 
   router.get('/teams/:teamId', async (req, res) => {
-    const channels = await Channel.find({ team: req.team.id, $or: [{ private: false }, { members: req.user.id }] }).sort('name')
-    const data = await Promise.all(channels.map(async (channel) => {
-      const conversation = await Conversation.findOneAndUpdate({ channel: channel.id }, {
-        $set: { title: channel.name }, $setOnInsert: { kind: 'channel', creator: req.team.owner },
-      }, { upsert: true, returnDocument: 'after', timestamps: false })
-      return { ...channel.toJSON(), conversation: conversation.id }
-    }))
+    await ensureGeneralChannel(req.team)
+    const channels = await Channel.find(visibleChannels(req)).sort('name')
+    const existing = new Map((await Conversation.find({ channel: { $in: channels.map((channel) => channel._id) } }).select('channel'))
+      .map((room) => [String(room.channel), room]))
+    const rooms = await Promise.all(channels.map((channel) => existing.get(channel.id) || channelConversation(channel, req.team.owner)))
+    const unread = new Map((await unreadByConversation({ _id: { $in: rooms.map((room) => room._id) } }, req.user._id))
+      .map((entry) => [String(entry._id), entry.total]))
+    const data = channels.map((channel, index) => ({ ...channel.toJSON(),
+      conversation: rooms[index].id, unread: unread.get(rooms[index].id) || 0, general: generalName.test(channel.name),
+    })).sort((a, b) => Number(b.general) - Number(a.general))
     await req.team.populate('members.user', cardFields)
     res.json({ team: req.team, role: req.role, channels: data })
   })
@@ -76,6 +82,11 @@ export function teamRoutes(events) {
     const team = await Team.findOne({ _id: req.team.id, deletedAt: null }).select('+avatarData +avatarMime')
     if (!team?.avatarData) throw new HttpError(404, 'Team picture not found')
     res.type(team.avatarMime).send(team.avatarData)
+  })
+
+  router.get('/teams/:teamId/members', async (req, res) => {
+    await req.team.populate('members.user', cardFields)
+    res.json(req.team.members)
   })
 
   router.patch('/teams/:teamId', requireOwner, upload, async (req, res) => {
@@ -119,27 +130,55 @@ export function teamRoutes(events) {
     res.sendStatus(204)
   })
 
-  router.post('/teams/:teamId/channels', requireManager, async (req, res) => {
+  router.post('/teams/:teamId/channels', requireOwner, async (req, res) => {
     const input = parse(channelInput, req.body)
+    if (generalName.test(input.name)) throw new HttpError(409, 'Every team already has a General channel')
     const members = input.private ? privateMembers(req, input.members) : []
     const channel = await Channel.create({ ...input, members, team: req.team.id })
-    await Conversation.create({ title: channel.name, kind: 'channel', channel: channel.id, creator: req.user.id })
+    await channelConversation(channel, req.user.id)
     await audit(req.user.id, 'channel.create', channel.id)
     events.publish(input.private ? members : req.team.members.map((member) => member.user), 'team', { id: req.team.id })
     res.status(201).json(channel)
   })
 
-  router.patch('/teams/:teamId/channels/:channelId', requireManager, async (req, res) => {
+  router.patch('/teams/:teamId/channels/:channelId', requireOwner, async (req, res) => {
     const input = parse(channelInput, req.body)
-    const channel = await Channel.findOne({ _id: parse(id, req.params.channelId), team: req.team.id,
-      $or: [{ private: false }, { members: req.user.id }] })
+    const filter = { ...visibleChannels(req), _id: parse(id, req.params.channelId) }
+    const channel = await Channel.findOne(filter)
     if (!channel) throw new HttpError(404, 'Channel not found')
-    channel.set({ ...input, members: input.private ? privateMembers(req, input.members) : [] })
-    await channel.save()
-    await Conversation.updateOne({ channel: channel.id }, { title: channel.name })
+    if (generalName.test(channel.name) || generalName.test(input.name)) throw new HttpError(409, 'General is the team’s default channel')
+    const updated = await Channel.findOneAndUpdate(filter, { $set: {
+      ...input, members: input.private ? privateMembers(req, input.members) : [],
+    } }, { returnDocument: 'after' })
+    if (!updated) throw new HttpError(404, 'Channel not found')
+    const room = await Conversation.findOneAndUpdate({ channel: channel.id }, { title: updated.name })
+    if (room) {
+      const allowed = channelAudience(req.team, updated)
+      const removed = channelAudience(req.team, channel).filter((user) => !includes(allowed, user))
+      events.publish(allowed, 'conversation', { id: room.id })
+      events.publish(removed, 'conversation', { id: room.id, removed: true })
+      await restrictChannelMeetings(events, room.id, allowed)
+    }
     await audit(req.user.id, 'channel.update', channel.id)
     events.publish(req.team.members.map((member) => member.user), 'team', { id: req.team.id })
-    res.json(channel)
+    res.json(updated)
+  })
+
+  router.delete('/teams/:teamId/channels/:channelId', requireOwner, async (req, res) => {
+    const filter = { ...visibleChannels(req), _id: parse(id, req.params.channelId) }
+    const channel = await Channel.findOneAndUpdate({ ...filter, name: { $not: generalName } }, { $set: { deletedAt: new Date() } })
+    if (!channel) {
+      if (await Channel.exists({ ...filter, name: generalName })) throw new HttpError(409, 'General cannot be deleted')
+      throw new HttpError(404, 'Channel not found')
+    }
+    publishTeam(events, req.team)
+    const room = await Conversation.findOne({ channel: channel.id }).select('_id')
+    if (room) {
+      events.publish(channelAudience(req.team, channel), 'conversation', { id: room.id, removed: true })
+      await restrictChannelMeetings(events, room.id, [])
+    }
+    await audit(req.user.id, 'channel.delete', channel.id)
+    res.sendStatus(204)
   })
 
   router.post('/teams/:teamId/invitations', requireManager, async (req, res) => {
@@ -210,6 +249,10 @@ function publishTeam(events, team, fields = {}) {
   events.publish(team.members.map((member) => member.user), 'team', { id: team.id, ...fields })
 }
 
+const visibleChannels = (req) => ({ team: req.team.id, deletedAt: null, $or: [{ private: false }, { members: req.user.id }] })
+const channelAudience = (team, channel) => team.members.map((member) => member.user)
+  .filter((user) => !channel.private || includes(channel.members, user))
+
 async function publishChannelRemoval(events, team, user) {
   const channels = await Channel.find({ team: team.id }).select('private members').lean()
   const rooms = await Conversation.find({ kind: 'channel', channel: { $in: channels.map(({ _id }) => _id) } }).select('channel').lean()
@@ -217,7 +260,9 @@ async function publishChannelRemoval(events, team, user) {
   const audience = user ? [user] : team.members.map((member) => member.user)
   for (const room of rooms) {
     const channel = targets.get(String(room.channel))
-    events.publish(audience.filter((id) => !channel.private || includes(channel.members, id)), 'conversation', { id: String(room._id), removed: true })
+    const visible = channelAudience(team, channel)
+    events.publish(audience.filter((id) => includes(visible, id)), 'conversation', { id: String(room._id), removed: true })
+    await restrictChannelMeetings(events, room._id, user ? visible.filter((id) => !same(id, user)) : [])
   }
 }
 

@@ -24,7 +24,6 @@ test('capture Relay portfolio screenshots with an isolated fictional workspace',
   const asMaya = (path, method, body) => request(path, method, body, maya.token)
   await User.updateOne({ _id: maya.user.id }, { role: 'admin', onboarded: true, statusMessage: 'Available for design reviews' })
   const team = await asMaya('/teams', 'POST', { name: 'Product Studio', description: 'Planning, design and engineering for the spring release.' })
-  await asMaya('/teams/' + team._id + '/channels', 'POST', { name: 'General' })
   await asMaya('/teams/' + team._id + '/channels', 'POST', { name: 'Project updates' })
   await asMaya('/teams/' + team._id + '/channels', 'POST', { name: 'Design reviews', private: true })
   const direct = await asMaya('/conversations', 'POST', { members: [jordan.user.id] })

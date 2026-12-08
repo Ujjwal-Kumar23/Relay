@@ -23,7 +23,7 @@ export async function teamAccess(teamId, userId, allowed) {
 
 export async function channelIds(userId) {
   const teams = await Team.find({ deletedAt: null, 'members.user': userId }).distinct('_id')
-  return Channel.find({ team: { $in: teams }, $or: [{ private: false }, { members: userId }] }).distinct('_id')
+  return Channel.find({ team: { $in: teams }, deletedAt: null, $or: [{ private: false }, { members: userId }] }).distinct('_id')
 }
 
 export async function conversationFilter(userId) {
@@ -38,7 +38,7 @@ export async function conversationAccess(conversationId, userId) {
 
 export async function conversationAudience(conversation) {
   if (conversation.kind !== 'channel') return conversation.members
-  const channel = await Channel.findById(conversation.channel)
+  const channel = await Channel.findOne({ _id: conversation.channel, deletedAt: null })
   if (!channel) return []
   const team = await Team.findOne({ _id: channel.team, deletedAt: null })
   return (team?.members ?? []).map((member) => member.user).filter((user) => !channel.private || includes(channel.members, user))

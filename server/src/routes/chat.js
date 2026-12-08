@@ -3,10 +3,11 @@ import { visibleFiles } from './files.js'
 import { detectImage } from '../services/images.js'
 import { Router, raw } from 'express'
 import { z } from 'zod'
-import { Attachment, Conversation, Message, Notification, User } from '../models/index.js'
+import { Attachment, Channel, Conversation, Message, Notification, Team, User } from '../models/index.js'
 import { HttpError, id, parse, text } from '../middleware/http.js'
 import { activeUsers, cardFields, clearedAt, conversationAccess, conversationAudience, conversationFilter, historyClauses, includes, same, searchTerm, visibleHistory } from '../services/access.js'
 import { notify } from '../services/activity.js'
+import { unreadByConversation } from '../services/unread.js'
 
 const emojis = ['👍', '❤️', '😂', '🎉', '👀', '🔥', '🙌', '😢', '👏']
 const inboxPath = (conversation) => '/chat/' + conversation.id
@@ -24,22 +25,8 @@ export function chatRoutes(events) {
 
   router.get('/conversations/unread', async (req, res) => {
     const user = req.user._id
-    const rows = await Conversation.aggregate([
-      { $match: await conversationFilter(user) },
-      { $lookup: {
-        from: Message.collection.name,
-        localField: '_id', foreignField: 'conversation',
-        let: { readAt: { $max: [{ $ifNull: ['$reads.' + user, new Date(0)] }, { $ifNull: ['$clearedAt.' + user, new Date(0)] }] } },
-        pipeline: [
-          { $match: { ...liveContent(), author: { $ne: user }, deletedAt: null, $expr: { $gt: ['$createdAt', '$$readAt'] } } },
-          { $count: 'total' },
-        ],
-        as: 'unread',
-      } },
-      { $unwind: '$unread' },
-      { $group: { _id: '$kind', total: { $sum: '$unread.total' } } },
-    ])
-    const teams = rows.find((row) => row._id === 'channel')?.total || 0
+    const rows = await unreadByConversation(await conversationFilter(user), user)
+    const teams = rows.filter((row) => row.kind === 'channel').reduce((sum, row) => sum + row.total, 0)
     const total = rows.reduce((sum, row) => sum + row.total, 0)
     res.json({ total, chat: total - teams, teams })
   })
@@ -103,9 +90,14 @@ export function chatRoutes(events) {
 
   router.get('/conversations/:conversationId', async (req, res) => {
     if (req.conversation.kind === 'channel') {
+      const channel = await Channel.findOne({ _id: req.conversation.channel, deletedAt: null })
+      const team = channel && await Team.findOne({ _id: channel.team, deletedAt: null, 'members.user': req.user.id }).select('name members')
+      if (!team) throw new HttpError(404, 'Channel not found')
       const audience = await conversationAudience(req.conversation)
       const members = await User.find({ _id: { $in: audience }, disabled: false }).select(cardFields)
-      return res.json(summary({ ...req.conversation.toJSON(), members }, req.user._id))
+      return res.json(summary({ ...req.conversation.toJSON(), title: channel.name, members,
+        team: { _id: team.id, name: team.name, memberCount: team.members.length },
+      }, req.user._id))
     }
     await req.conversation.populate('members', cardFields)
     res.json(summary(req.conversation.toJSON(), req.user._id))
@@ -277,8 +269,7 @@ export function chatRoutes(events) {
       ...visibleHistory(req.conversation, req.user.id, liveContent()), _id: { $in: input.attachments }, owner: req.user.id, conversation: req.conversation.id,
     }) !== input.attachments.length) throw new HttpError(400, 'Invalid attachments')
     if (input.announcement) {
-      const { Channel, Team } = await import('../models/index.js')
-      const channel = await Channel.findById(req.conversation.channel)
+      const channel = await Channel.findOne({ _id: req.conversation.channel, deletedAt: null })
       if (!channel || !await Team.exists({ _id: channel.team, deletedAt: null, members: { $elemMatch: { user: req.user.id, role: { $in: ['owner', 'admin'] } } } })) {
         throw new HttpError(403, 'Only team managers can post announcements')
       }

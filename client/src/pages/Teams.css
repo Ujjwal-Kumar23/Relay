@@ -6,17 +6,27 @@
 .teams-search input { min-height: 3.1rem; padding-inline-start: 2.65rem; font-size: 1rem; }
 .teams-list-title { color: var(--muted); font-size: .78rem; font-weight: 650; text-transform: uppercase; letter-spacing: .045em; }
 .teams-list { display: grid; gap: .75rem; }
+.teams-entry { padding: 0; }
 .team-tile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .85rem; padding: .9rem; }
 .team-tile > .avatar { width: 3rem; height: 3rem; border-radius: .8rem; font-size: .95rem; background: var(--glass-selection); color: var(--accent); }
-.team-tile-name { display: inline-block; font-size: 1.13rem; font-weight: 700; overflow-wrap: anywhere; }
-.team-tile-name:is(a):hover, .team-summary button:hover, .teams-back:hover { text-decoration: underline; }
+.team-tile-name { display: inline-flex; align-items: center; gap: .28rem; font-size: 1.13rem; font-weight: 700; overflow-wrap: anywhere; }
+.team-tile-name svg { flex: none; }
+.team-tile-name:hover, .team-summary button:hover { text-decoration: underline; }
 .team-tile-text p { margin-top: .3rem; overflow-wrap: anywhere; }
 .team-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; color: var(--muted); font-size: .86rem; }
 .teams-page .team-summary button { min-height: 1.8rem; border: 0; padding: 0; background: transparent; }
 .teams-page .team-menu summary { width: 2.75rem; height: 2.75rem; }
 .team-menu .menu-items { min-width: 10.75rem; }
 .team-menu[open] { z-index: 5; }
-.teams-back { width: fit-content; color: var(--accent); }
+.team-channels { padding: 0 .9rem .75rem clamp(.75rem, 6vw, 4.75rem); }
+.team-channel { display: flex; align-items: center; min-width: 0; }
+.team-channel > a { flex: 1; flex-wrap: nowrap; padding: .55rem .6rem; border-radius: .55rem; min-width: 0; }
+.team-channel > a:hover, .team-channel > a:has(.pill) { background: var(--glass-selection); }
+.team-channel > a svg, .team-channel .pill { flex: none; }
+.team-channel > a span { overflow-wrap: anywhere; }
+.team-channel .pill { background: #b51b36; color: #fff; }
+.teams-page .new-channel { width: fit-content; border-color: transparent; background: transparent; color: var(--accent); }
+.teams-page .new-channel:hover { background: var(--hover); }
 .team-members .roster-name { flex: 1; }
 .team-members select { width: auto; }
 .team-members button { margin-inline-start: auto; }

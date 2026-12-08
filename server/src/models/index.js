@@ -55,13 +55,15 @@ export const Team = model('Team', {
 
 export const Channel = model('Channel', {
   team: ref('Team'), name: names(100), private: { type: Boolean, default: false }, members: [ref('User')],
-}, [[{ team: 1, name: 1 }, { unique: true }]])
+  deletedAt: Date,
+}, [[{ team: 1, name: 1 }, { unique: true }], [{ deletedAt: 1 }]])
 
 export const Meeting = model('Meeting', {
   instant: Boolean, title: names(120), owner: ref('User'), participants: [ref('User')], startsAt: Date, endsAt: Date,
+  channelConversation: ref('Conversation', false),
   video: { type: Boolean, default: true }, lobby: { type: Boolean, default: false }, reminderMinutes: Number, removed: [ref('User')], cancelled: Boolean, reminderAt: Date, joined: [ref('User')],
   responses: { type: Map, of: String, default: {} },
-}, [[{ participants: 1, startsAt: 1 }], [{ reminderAt: 1 }], [{ instant: 1, createdAt: 1, endsAt: 1 }]])
+}, [[{ participants: 1, startsAt: 1 }], [{ reminderAt: 1 }], [{ instant: 1, createdAt: 1, endsAt: 1 }], [{ channelConversation: 1, endsAt: 1 }, { sparse: true }]])
 
 export const Notification = model('Notification', {
   user: ref('User'), kind: names(40), text: names(220), target: String, readAt: Date, dedupe: String,

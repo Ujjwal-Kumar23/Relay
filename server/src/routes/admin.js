@@ -68,7 +68,7 @@ export function adminRoutes(events) {
   router.get('/admin/teams', async (req, res) => {
     const term = searchTerm(req.query.q)
     const teams = await Team.find({ deletedAt: null, ...(term && { name: new RegExp(term, 'i') }) }).sort('name').limit(100)
-    const channels = await Channel.find({ team: { $in: teams.map((team) => team.id) } }).select('name team private')
+    const channels = await Channel.find({ team: { $in: teams.map((team) => team.id) }, deletedAt: null }).select('name team private')
     res.json(teams.map((team) => ({ _id: team.id, name: team.name, members: team.members.length,
       channels: channels.filter((channel) => same(channel.team, team.id)) })))
   })
@@ -82,7 +82,10 @@ export function adminRoutes(events) {
   })
   router.patch('/admin/channels/:channelId', async (req, res) => {
     const fields = parse(z.object({ name: text(100) }), req.body)
-    const channel = await Channel.findByIdAndUpdate(parse(id, req.params.channelId), fields, { returnDocument: 'after' })
+    if (/^general$/i.test(fields.name)) throw new HttpError(409, 'General is the team’s default channel')
+    const channel = await Channel.findOneAndUpdate({ _id: parse(id, req.params.channelId), deletedAt: null,
+      name: { $not: /^general$/i },
+    }, fields, { returnDocument: 'after' })
     if (!channel) throw new HttpError(404, 'Channel not found')
     await Conversation.updateOne({ channel: channel.id }, { title: channel.name })
     const team = await Team.findById(channel.team)

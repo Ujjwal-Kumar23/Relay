@@ -3,11 +3,12 @@ import { equal, deepEqual, ok } from 'node:assert/strict'
 import { test } from 'node:test'
 import { io } from 'socket.io-client'
 import { fixture } from '../test-support/fixture.js'
-import { Attachment, Invitation, Message, Team, User } from '../src/models/index.js'
+import { Attachment, Channel, Invitation, Message, Team, User } from '../src/models/index.js'
 import { notify } from '../src/services/activity.js'
 import { deliverReminders } from '../src/services/reminders.js'
 import { purgeDeletedTeams } from '../src/services/team-deletion.js'
 import { createStorage } from '../src/services/storage.js'
+import { backfillGeneralChannels } from '../src/services/channels.js'
 
 const password = 'only-a-test-password'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64')
@@ -135,16 +136,20 @@ test('workspace permissions, private realtime, meetings, reminders, files and mo
     equal((await c('/invitations/' + invite._id, 'PUT', { status: 'accepted' })).status, 404)
     equal((await b('/invitations/' + invite._id, 'PUT', { status: 'accepted' })).status, 204)
     equal((await b(path + '/channels', 'POST', { name: 'Forbidden' })).status, 403)
-    equal((await a(path + '/channels', 'POST', { name: 'General' })).status, 201)
+    equal((await a(path + '/channels', 'POST', { name: 'General' })).status, 409)
     const privateChannel = await a(path + '/channels', 'POST', { name: 'Leadership', private: true })
     equal(privateChannel.status, 201)
     channel = (await privateChannel.json())._id
     const visible = await a(path).then((response) => response.json())
     const privateConversation = visible.channels.find((item) => item._id === channel).conversation
     const general = visible.channels.find((item) => item.name === 'General').conversation
+    const generalId = visible.channels.find((item) => item.name === 'General')._id
+    equal(visible.channels[0]._id, generalId)
+    equal((await a(path + '/channels/' + generalId, 'DELETE')).status, 409)
     equal((await b('/conversations/' + privateConversation + '/messages')).status, 404)
     equal((await b('/conversations/' + general + '/messages', 'POST', { body: 'No permission', announcement: true })).status, 403)
     equal((await a(path + '/members/' + Blake.user.id, 'PUT', { role: 'admin' })).status, 204)
+    equal((await b(path + '/channels', 'POST', { name: 'Admin cannot manage channels' })).status, 403)
     equal((await b('/conversations/' + general + '/messages', 'POST', { body: 'Launch date', announcement: true })).status, 201)
     equal((await a(path + '/members/' + Blake.user.id, 'DELETE')).status, 204)
     equal((await b('/conversations/' + general + '/messages')).status, 404)
@@ -178,7 +183,6 @@ test('workspace permissions, private realtime, meetings, reminders, files and mo
     equal((await c(path + '/membership', 'DELETE')).status, 204)
     equal((await c(path)).status, 404)
     equal((await a(path + '/invitations', 'POST', { user: Casey.user.id })).status, 201)
-    equal((await a(path + '/channels', 'POST', { name: 'General' })).status, 201)
     const { channels: [room] } = await a(path).then((response) => response.json())
     const channelPath = '/conversations/' + room.conversation
     const file = new FormData()
@@ -199,6 +203,63 @@ test('workspace permissions, private realtime, meetings, reminders, files and mo
     equal(await Attachment.exists({ _id: asset._id }), null)
     equal((await a('/conversations/' + conversation)).status, 200)
     equal((await b('/auth/me')).status, 200)
+  })
+
+  await context.test('Channel defaults, unread counts, active calls and owner deletion', async () => {
+    const legacy = await Team.create({ name: 'Legacy team', owner: Alex.user.id,
+      members: [{ user: Alex.user.id, role: 'owner' }, { user: Blake.user.id, role: 'member' }] })
+    await backfillGeneralChannels()
+    await backfillGeneralChannels()
+    const path = '/teams/' + legacy.id
+    const state = await b(path).then((response) => response.json())
+    deepEqual(state.channels.map(({ name }) => name), ['General'])
+    equal((await a(path + '/channels/' + state.channels[0]._id, 'PATCH', { name: 'Renamed' })).status, 409)
+    const created = await a(path + '/channels', 'POST', { name: 'Projects' })
+    equal(created.status, 201)
+    const channel = await created.json()
+    const { channels } = await b(path).then((response) => response.json())
+    const room = channels.find((item) => item._id === channel._id).conversation
+    equal((await b(path + '/channels/' + channel._id, 'PATCH', { name: 'Changes' })).status, 403)
+    equal((await a(path + '/channels/' + channel._id, 'PATCH', { name: 'Updates' })).status, 200)
+    const info = await b('/conversations/' + room).then((response) => response.json())
+    equal(info.title, 'Updates')
+    deepEqual(info.team, { _id: legacy.id, name: 'Legacy team', memberCount: 2 })
+    equal((await b(path + '/members').then((response) => response.json())).length, 2)
+    const file = new FormData()
+    file.set('file', new Blob([png], { type: 'image/png' }), 'channel-file.png')
+    const asset = await a('/files/' + room, 'POST', file).then((response) => response.json())
+    const delivery = once(participant, 'message')
+    const sent = await a('/conversations/' + room + '/messages', 'POST', { body: 'Channel update', attachments: [asset._id] })
+    equal(sent.status, 201)
+    const message = await sent.json()
+    equal((await delivery)[0].id, room)
+    deepEqual(Buffer.from(await (await b('/files/' + asset._id + '/content')).arrayBuffer()), png)
+    equal((await c('/files/' + asset._id + '/content')).status, 404)
+    const activity = await b('/activity').then((response) => response.json())
+    ok(activity.items.some((item) => item.kind === 'message' && item.target === '/chat/' + room))
+    equal((await b(path).then((response) => response.json())).channels.find((item) => item._id === channel._id).unread, 1)
+    equal((await b('/conversations/' + room + '/read', 'PUT', { message: message._id })).status, 204)
+    equal((await b(path).then((response) => response.json())).channels.find((item) => item._id === channel._id).unread, 0)
+    const call = await b('/meetings', 'POST', { title: 'Channel huddle', video: false, conversation: room })
+    equal(call.status, 201)
+    const meeting = await call.json()
+    equal((await a('/meetings?conversation=' + room).then((response) => response.json()))[0]._id, meeting._id)
+    equal((await c('/meetings/' + meeting._id)).status, 404)
+    equal((await c('/meetings?conversation=' + room)).status, 404)
+    deepEqual(await participant.timeout(4000).emitWithAck('meeting:join', meeting._id), { peers: [] })
+    const ended = once(participant, 'meeting:ended')
+    equal((await b(path + '/channels/' + channel._id, 'DELETE')).status, 403)
+    equal((await a(path + '/channels/' + channel._id, 'DELETE')).status, 204)
+    await ended
+    equal((await b('/meetings/' + meeting._id)).status, 404)
+    equal((await b('/conversations/' + room)).status, 404)
+    await purgeDeletedTeams(createStorage(), Date.now() + 61_000)
+    equal(await Channel.exists({ _id: channel._id }), null)
+    equal(await Message.exists({ conversation: room }), null)
+    equal(await Attachment.exists({ _id: asset._id }), null)
+    deepEqual((await b(path).then((response) => response.json())).channels.map(({ name }) => name), ['General'])
+    equal((await a(path, 'DELETE')).status, 204)
+    await purgeDeletedTeams(createStorage(), Date.now() + 61_000)
   })
 
   await context.test('Phase 6 authenticated signal routing, call roster and leave events', async () => {

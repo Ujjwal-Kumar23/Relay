@@ -411,6 +411,9 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 
 
 .thread-header { min-height: 58px; padding-block: .3rem; gap: .5rem; }
+.channel-team-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; color: var(--accent); }
+.channel-team-link:hover, .channel-join:hover { text-decoration: underline; }
+.channel-join { color: var(--accent); font-weight: 650; }
 @media (min-width: 701px) {
   .thread-identity { display: flex; align-items: center; gap: .6rem; min-width: 0; }
   .thread-name { min-width: 0; }

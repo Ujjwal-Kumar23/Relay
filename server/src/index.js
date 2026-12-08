@@ -10,6 +10,7 @@ import { createMailer } from './services/mail.js'
 import { createApp } from './app.js'
 import { createAuth } from './services/auth.js'
 import { startTeamDeletion } from './services/team-deletion.js'
+import { backfillGeneralChannels } from './services/channels.js'
 
 const port = Number(process.env.PORT ?? 4000)
 const clientOrigin = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173'
@@ -33,6 +34,9 @@ const server = createServer(app)
 events.attach(server)
 startReminders(events)
 startTeamDeletion(storage)
+void backfillGeneralChannels()
+  .then(() => console.log('General channel backfill completed'))
+  .catch((error) => console.error('General channel backfill failed:', error.code ?? error.name))
 const retention = retentionConfig()
 const reportRetention = process.env.DATA_RETENTION_REPORT === 'true'
 startRetention(retention, storage, events, { report: reportRetention })

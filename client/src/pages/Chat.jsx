@@ -1,5 +1,5 @@
 import { MessageReactions } from '../components/MessageReactions.jsx'
-import { GroupDetails, MessageReceipts } from '../components/ConversationDetails.jsx'
+import { GroupDetails, MessageReceipts, Panel } from '../components/ConversationDetails.jsx'
 import { MessageActions } from '../components/MessageActions.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
 import { badgeText } from '../hooks/useUnread.js'
@@ -59,7 +59,10 @@ export function Chat() {
     detail.reload()
     if (event.id === conversationId && (event.removed || event.clearedAt)) navigate('/')
   })
-  useEvent('team', conversations.reload)
+  useEvent('team', (event) => {
+    conversations.reload()
+    if (detail.data?.team?._id === event.id) detail.reload()
+  })
   useEvent('message', conversations.reload)
   useEvent('read', (event) => {
     conversations.reload()
@@ -105,6 +108,17 @@ export function Chat() {
       : <div className="thread-welcome"><MessagesSquare size={40} /><Empty title="Your conversations">Select a conversation or start a new one.</Empty>
         <button className="primary" onClick={() => setCreating(true)}><MessageCirclePlus size={18} /> New conversation</button></div>}
   </div>
+}
+
+function ChannelTeamMembers({ team, close }) {
+  const roster = useLoad('/teams/' + team._id + '/members')
+  useEvent('team', (event) => { if (event.id === team._id) roster.reload() })
+  return <Panel title={team.name + ' members'} close={close}>
+    <LoadState result={roster} />
+    <ul className="conversation-roster">{roster.data?.filter((member) => member.user).map(({ user, role }) =>
+      <li key={user._id} className="line"><Avatar user={user} /><span className="roster-name"><strong>{user.name}</strong>
+        <small className="muted">{role[0].toUpperCase() + role.slice(1)}</small></span></li>)}</ul>
+  </Panel>
 }
 
 function Thread({ id, current, user, refresh }) {
@@ -173,6 +187,18 @@ function Thread({ id, current, user, refresh }) {
   const byId = useMemo(() => new Map(messages.map((message) => [message._id, message])), [messages])
   const last = messages.at(-1)?._id
   const title = current ? conversationTitle(current, user.id) : 'Conversation'
+  const team = current?.kind === 'channel' ? current.team : null
+  const calls = useLoad(team ? '/meetings?conversation=' + id : null)
+  const channelCall = calls.data?.[0]
+  const [teamRoster, showTeamRoster] = useState(false)
+  useEvent('meeting', (event) => {
+    if (team && (event.conversation === id || event.id === channelCall?._id)) calls.reload()
+  })
+  useEffect(() => {
+    if (!channelCall) return
+    const timeout = setTimeout(calls.reload, Math.max(100, Date.parse(channelCall.endsAt) - Date.now() + 100))
+    return () => clearTimeout(timeout)
+  }, [channelCall, calls.reload])
   const partner = current?.kind === 'direct' && current.members.find((member) => member?._id !== user.id)
   const desktop = useSyncExternalStore(subscribeToDesktopHeader, () => desktopHeader().matches)
   const headerProfile = group ? { avatar: current.avatar, name: title } : partner && {
@@ -367,14 +393,19 @@ function Thread({ id, current, user, refresh }) {
   }
 
   return <section className="thread">
+    {team && teamRoster && <ChannelTeamMembers team={team} close={() => showTeamRoster(false)} />}
     {receipt && <MessageReceipts conversation={id} message={receipt} close={() => setReceipt(null)} />}
     {information && group && <GroupDetails group={current} user={user} close={() => setInformation(false)} reload={refresh} />}
     <header className="thread-header line split">
       <div className="thread-identity">
-        <Link className="back-list" aria-label="All conversations" to="/"><ArrowLeft size={20} /></Link>
+        <Link className="back-list" aria-label={team ? 'Back to team channels' : 'All conversations'} to={team ? '/teams/' + team._id : '/'}><ArrowLeft size={20} /></Link>
         {desktop ? headerProfile && <span className="desktop-thread-avatar"><Avatar user={headerProfile} refresh={Boolean(partner)} /></span>
           : partner && <span className="thread-avatar"><Avatar user={partner} /></span>}
-        <div className="thread-name"><h2>{group ? <button className="group-title" type="button" onClick={viewMembers}>{title}</button> : title}</h2>
+        <div className="thread-name">
+        {team && <Link className="channel-team-link" to={'/teams/' + team._id}>{team.name}</Link>}
+        <h2>{group ? <button className="group-title" type="button" onClick={viewMembers}>{title}</button> : title}</h2>
+        {team && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
+          {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}</button>}
         {group && !typist && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
         {(partner || typist) && <p className="muted chat-presence" role="status" title={partner?.status}>
           {typist ? <>{partner ? 'Typing' : typingName + ' is typing'}<span className="typing-dots" aria-hidden="true"><i /><i /><i /></span><span className="sr-only">...</span></>
@@ -383,11 +414,13 @@ function Thread({ id, current, user, refresh }) {
               {online && partner?.status !== 'Available' && ' · ' + partner.status}
               {partner?.statusMessage && ' · ' + partner.statusMessage}</>}
         </p>}</div></div>
-      <div className="line desktop-thread-actions">{current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={() => call(video)}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}
+      <div className="line desktop-thread-actions">{channelCall && <Link className="channel-join" to={'/meetings/' + channelCall._id}>Join call</Link>}
+      {current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={() => call(video)}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}
       <button type="button" aria-pressed={searchOpen} aria-label="Search conversation" onClick={() => setSearchOpen(!searchOpen)}><Search size={18} /></button>{current && <ChatMenu conversation={current} reload={refresh} onMembers={viewMembers} onClear={clear} />}<button type="button" aria-pressed={pinnedOnly} onClick={() => setPinnedOnly(!pinnedOnly)}>{pinnedOnly ? 'All messages' : 'Pinned'}</button></div>
       <details className="mobile-thread-menu">
         <summary aria-label="Conversation options"><Ellipsis size={22} /></summary>
         <div className="mobile-panel">
+          {channelCall && <button type="button" onClick={(event) => fromMenu(event, () => navigate('/meetings/' + channelCall._id))}>Join call</button>}
           {current && <>
             <button type="button" onClick={(event) => fromMenu(event, () => call(false))}><Phone size={17} />Audio call</button>
             <button type="button" onClick={(event) => fromMenu(event, () => call(true))}><Video size={17} />Video call</button>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Ellipsis, Hash, Lock, Plus, Search, Users } from 'lucide-react'
+import { ChevronDown, ChevronRight, Ellipsis, Hash, Lock, Plus, Search, Users } from 'lucide-react'
 import { api, errorText } from '../services/api.js'
 import { useLoad } from '../hooks/useLoad.js'
 import { useFeedback } from '../context/feedback.jsx'
@@ -10,6 +10,7 @@ import { Avatar } from '../components/Avatar.jsx'
 import { Panel } from '../components/ConversationDetails.jsx'
 import { People } from '../components/People.jsx'
 import { Empty, LoadState } from '../components/States.jsx'
+import { badgeText } from '../hooks/useUnread.js'
 import './Teams.css'
 
 const roleName = { owner: 'Owner', admin: 'Admin', member: 'Member' }
@@ -38,18 +39,20 @@ export function Teams() {
     if (event.removed && event.id === dialog?.id) close()
     if (event.removed && event.id === teamId) navigate('/teams', { replace: true })
   })
+  useEvent('message', (event) => {
+    if (event.unreadChanged !== false && detail.data?.channels.some((channel) => channel.conversation === event.id)) detail.reload()
+  })
+  useEvent('read', (event) => {
+    if (detail.data?.channels.some((channel) => channel.conversation === event.id)) detail.reload()
+  })
+  useEvent('retention', detail.reload)
 
   const teams = list.data || []
   const shown = teams.filter((team) => team.name.toLowerCase().includes(query.trim().toLowerCase()))
-  const team = dialog?.id === teamId ? detail.data?.team : teams.find((team) => team._id === dialog?.id)
+  const team = (dialog?.id === teamId && detail.data?.team) || teams.find((team) => team._id === dialog?.id)
   const ownRole = (team) => team.members.find((member) => (member.user?._id || member.user) === user.id)?.role
 
   return <section className="page teams-page">
-    {teamId ? <>
-      <Link className="teams-back line" to="/teams"><ArrowLeft size={17} />All teams</Link>
-      <LoadState result={detail} />
-      {detail.data && <TeamDetail key={teamId} data={detail.data} reload={reload} open={show} />}
-    </> : <>
       <header className="line split teams-heading"><h1>Teams</h1><button className="primary" type="button" onClick={() => show('create')}><Plus size={18} />Create team</button></header>
       <label className="teams-search"><Search size={19} aria-hidden="true" /><input aria-label="Search teams" placeholder="Search teams..." type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <LoadState result={list} /><LoadState result={invitations} />
@@ -67,15 +70,24 @@ export function Teams() {
       </section>}
       {list.data && (teams.length ? <section className="stack" aria-labelledby="your-teams">
         <h2 className="teams-list-title" id="your-teams">Your teams</h2>
-        {shown.length ? <ul className="teams-list">{shown.map((item) =>
-          <li className="team-tile card" key={item._id}>
-            <TeamAvatar team={item} />
-            <div className="team-tile-text"><Link className="team-tile-name" to={teamPath(item)}>{item.name}</Link>
-              <TeamSummary team={item} role={ownRole(item)} open={show} /></div>
-            <TeamMenu team={item} role={ownRole(item)} open={show} />
-          </li>)}</ul> : <Empty title="No matching teams">Try a different team name.</Empty>}
+        {shown.length ? <ul className="teams-list">{shown.map((item) => {
+          const expanded = item._id === teamId
+          const current = expanded && detail.data?.team || item
+          const Chevron = expanded ? ChevronDown : ChevronRight
+          return <li className="card teams-entry" key={item._id}>
+            <header className="team-tile">
+              <TeamAvatar team={current} />
+              <div className="team-tile-text"><h2><Link className="team-tile-name" to={expanded ? '/teams' : teamPath(item)}
+                aria-expanded={expanded} onClick={() => setQuery('')}><Chevron size={17} aria-hidden="true" />{current.name}</Link></h2>
+                <TeamSummary team={current} role={ownRole(current)} open={show} />
+                {expanded && current.description && <p className="muted">{current.description}</p>}</div>
+              <TeamMenu team={current} role={ownRole(current)} open={show} />
+            </header>
+            {expanded && <div className="team-channels"><LoadState result={detail} />
+              {detail.data && <TeamChannels data={detail.data} reload={reload} />}</div>}
+          </li>
+        })}</ul> : <Empty title="No matching teams">Try a different team name.</Empty>}
       </section> : <Empty title="No teams yet">Create a team or accept an invitation.</Empty>)}
-    </>}
     {dialog && (dialog.mode === 'create' || team) && <TeamDialog key={dialog.mode + (dialog.id || '')}
       team={team} mode={dialog.mode} user={user} open={show} close={close} reload={reload} navigate={navigate} active={teamId} />}
   </section>
@@ -104,29 +116,37 @@ function TeamMenu({ team, role, open }) {
   </details>
 }
 
-function TeamDetail({ data, reload, open }) {
+function TeamChannels({ data, reload }) {
   const { team, role, channels } = data
   const user = useSelector((state) => state.account.user)
   const act = useFeedback()
   const [channelEditor, setChannelEditor] = useState(null)
+  const [deleting, setDeleting] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const path = teamPath(team)
-  const manages = ['owner', 'admin'].includes(role)
+  const manages = role === 'owner'
   const roster = team.members.map((member) => member.user).filter((person) => person && person._id !== user.id)
 
-  return <div className="stack">
-    <header className="team-tile card">
-      <TeamAvatar team={team} />
-      <div className="team-tile-text"><h1 className="team-tile-name">{team.name}</h1><TeamSummary team={team} role={role} open={open} />
-        {team.description && <p className="muted">{team.description}</p>}</div>
-      <TeamMenu team={team} role={role} open={open} />
-    </header>
-    <div className="card stack">
-      <div className="line split"><h2>Channels</h2>{manages && <button onClick={() => setChannelEditor(channelEditor ? null : {})}>{channelEditor ? 'Close editor' : 'New channel'}</button>}</div>
+  return <section aria-label={'Channels in ' + team.name} className="stack">
       {!channels.length && <p className="muted">No channels yet.</p>}
-      {channels.map((channel) => <div className="line split team-row" key={channel._id}>
-        <Link className="line" to={'/chat/' + channel.conversation}>{channel.private ? <Lock size={16} /> : <Hash size={16} />}{channel.name}</Link>
-        {manages && <button onClick={() => setChannelEditor(channel)}>Edit</button>}
-      </div>)}
+      <ul>{channels.map((channel) => <li className="team-channel" key={channel._id}>
+        <Link className="line" to={'/chat/' + channel.conversation}>{channel.private ? <Lock size={17} /> : <Hash size={17} />}
+          <span>{channel.name}</span>{channel.unread > 0 && <strong className="pill" aria-label={channel.unread + ' unread'}>{badgeText(channel.unread)}</strong>}</Link>
+        {manages && !channel.general && <details className="chat-menu team-menu">
+          <summary aria-label={'Options for ' + channel.name}><Ellipsis size={18} /></summary>
+          <div className="menu-items"><button type="button" onClick={(event) => {
+            event.currentTarget.closest('details').open = false
+            setChannelEditor(channel)
+          }}>Edit channel</button><button type="button" className="danger" onClick={(event) => {
+            event.currentTarget.closest('details').open = false
+            setError('')
+            setDeleting(channel)
+          }}>Delete channel</button></div>
+        </details>}
+      </li>)}</ul>
+      {manages && <button className="new-channel" type="button" onClick={() => setChannelEditor(channelEditor ? null : {})}>
+        {channelEditor ? 'Close editor' : <><Plus size={17} />New channel</>}</button>}
       {channelEditor && <ChannelForm key={channelEditor._id || 'new'} channel={channelEditor} roster={roster} save={async (fields) => {
         const response = await act(() => channelEditor._id ? api.patch(path + '/channels/' + channelEditor._id, fields)
           : api.post(path + '/channels', fields), 'Channel saved')
@@ -134,8 +154,23 @@ function TeamDetail({ data, reload, open }) {
         setChannelEditor(null)
         reload()
       }} />}
-    </div>
-  </div>
+      {deleting && <Panel title="Delete channel" close={() => setDeleting(null)} dismissible={!busy}>
+        <p>Delete <strong>{deleting.name}</strong> and its messages and files for everyone in the channel?</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="line"><button type="button" disabled={busy} onClick={() => setDeleting(null)}>Cancel</button>
+          <button className="danger" type="button" disabled={busy} onClick={async () => {
+            setBusy(true)
+            setError('')
+            try {
+              await api.delete(path + '/channels/' + deleting._id)
+              setDeleting(null)
+              reload()
+              void act(() => true, 'Channel deleted')
+            } catch (failure) { setError(errorText(failure)) }
+            finally { setBusy(false) }
+          }}>Delete</button></div>
+      </Panel>}
+  </section>
 }
 
 function TeamDialog({ team, mode, user, open, close, reload, navigate, active }) {
