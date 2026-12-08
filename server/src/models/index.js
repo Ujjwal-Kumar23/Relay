@@ -29,13 +29,15 @@ export const Session = model('Session', {
 
 export const Conversation = model('Conversation', {
   title: { type: String, default: '', maxlength: 100 },
-  kind: { type: String, enum: ['direct', 'group', 'channel'], required: true },
+  kind: { type: String, enum: ['direct', 'group', 'channel', 'independent'], required: true },
+  description: { type: String, maxlength: 500 },
   members: [ref('User')], directKey: String, channel: ref('Channel', false), creator: ref('User'),
   pinnedBy: [ref('User')], archivedBy: [ref('User')], mutedBy: [ref('User')],
   avatar: String, avatarData: { type: Buffer, select: false }, avatarMime: { type: String, select: false },
   groupDeletedAt: Date, groupAdmins: [ref('User')], clearedAt: { type: Map, of: Date, default: {} },
   reads: { type: Map, of: Date, default: {} },
-}, [[{ members: 1, updatedAt: -1 }], [{ directKey: 1 }, { unique: true, sparse: true }], [{ channel: 1 }, { unique: true, sparse: true }]])
+}, [[{ members: 1, updatedAt: -1 }], [{ directKey: 1 }, { unique: true, sparse: true }], [{ channel: 1 }, { unique: true, sparse: true }],
+  [{ kind: 1, groupDeletedAt: 1 }, { partialFilterExpression: { kind: 'independent' } }]])
 
 export const Message = model('Message', {
   conversation: ref('Conversation'), author: ref('User'), body: { type: String, maxlength: 4000, default: '' },

@@ -95,7 +95,9 @@ export function Chat() {
       <LoadState result={conversations} />
       <div className="conversation-list">
         {matched.map((item) => <div className={item.unread ? "chat-row unread-chat" : "chat-row"} key={item._id}><Link aria-current={item._id === conversationId ? 'page' : undefined} to={'/chat/' + item._id}>
-          {item.kind === 'channel' ? <Hash size={19} /> : item.kind === 'group' ? <Avatar user={{ avatar: item.avatar, name: item.title }} /> : <Avatar user={item.members.find((member) => member?._id !== user.id)} presence={item.kind === 'direct'} />}
+          {item.kind === 'channel' || item.kind === 'independent' && !item.avatar ? <Hash size={19} />
+            : ['group', 'independent'].includes(item.kind) ? <Avatar user={{ avatar: item.avatar, name: item.title }} />
+            : <Avatar user={item.members.find((member) => member?._id !== user.id)} presence={item.kind === 'direct'} />}
           <span className="conversation-copy"><span>{conversationTitle(item, user.id)}</span>
             {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{[a-f\d]{24}\}/gi, '@member') : 'Attachment'}</small>}</span>
           {item.latest && <time dateTime={item.latest.createdAt}>{new Date(item.latest.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>}{item.pinned && <Pin size={14} aria-label="Pinned chat" />}{item.unread > 0 && <strong className="pill" aria-label={item.unread + ' unread'}>{badgeText(item.unread)}</strong>}
@@ -188,11 +190,13 @@ function Thread({ id, current, user, refresh }) {
   const last = messages.at(-1)?._id
   const title = current ? conversationTitle(current, user.id) : 'Conversation'
   const team = current?.kind === 'channel' ? current.team : null
-  const calls = useLoad(team ? '/meetings?conversation=' + id : null)
+  const independent = current?.kind === 'independent'
+  const channel = Boolean(team || independent)
+  const calls = useLoad(channel ? '/meetings?conversation=' + id : null)
   const channelCall = calls.data?.[0]
   const [teamRoster, showTeamRoster] = useState(false)
   useEvent('meeting', (event) => {
-    if (team && (event.conversation === id || event.id === channelCall?._id)) calls.reload()
+    if (channel && (event.conversation === id || event.id === channelCall?._id)) calls.reload()
   })
   useEffect(() => {
     if (!channelCall) return
@@ -201,7 +205,7 @@ function Thread({ id, current, user, refresh }) {
   }, [channelCall, calls.reload])
   const partner = current?.kind === 'direct' && current.members.find((member) => member?._id !== user.id)
   const desktop = useSyncExternalStore(subscribeToDesktopHeader, () => desktopHeader().matches)
-  const headerProfile = group ? { avatar: current.avatar, name: title } : partner && {
+  const headerProfile = group || independent ? { avatar: current.avatar, name: title } : partner && {
     ...partner, avatar: partner.avatar || '/auth/avatars/' + encodeURIComponent(partner._id),
   }
   const online = usePresence(partner?._id)
@@ -394,18 +398,26 @@ function Thread({ id, current, user, refresh }) {
 
   return <section className="thread">
     {team && teamRoster && <ChannelTeamMembers team={team} close={() => showTeamRoster(false)} />}
+    {independent && teamRoster && <Panel title={title + ' members'} close={() => showTeamRoster(false)}>
+      <ul className="conversation-roster">{current.members.filter(Boolean).map((person) =>
+        <li key={person._id} className="line"><Avatar user={person} /><span className="roster-name"><strong>{person.name}</strong>
+          <small className="muted">{person._id === current.creator ? 'Owner' : 'Member'}</small></span></li>)}</ul>
+    </Panel>}
     {receipt && <MessageReceipts conversation={id} message={receipt} close={() => setReceipt(null)} />}
     {information && group && <GroupDetails group={current} user={user} close={() => setInformation(false)} reload={refresh} />}
     <header className="thread-header line split">
       <div className="thread-identity">
-        <Link className="back-list" aria-label={team ? 'Back to team channels' : 'All conversations'} to={team ? '/teams/' + team._id : '/'}><ArrowLeft size={20} /></Link>
+        <Link className="back-list" aria-label={channel ? 'Back to channels' : 'All conversations'} to={team ? '/teams/' + team._id : independent ? '/teams#your-channels' : '/'}><ArrowLeft size={20} /></Link>
         {desktop ? headerProfile && <span className="desktop-thread-avatar"><Avatar user={headerProfile} refresh={Boolean(partner)} /></span>
-          : partner && <span className="thread-avatar"><Avatar user={partner} /></span>}
+          : (independent || partner) && <span className="thread-avatar"><Avatar user={independent ? headerProfile : partner} /></span>}
         <div className="thread-name">
         {team && <Link className="channel-team-link" to={'/teams/' + team._id}>{team.name}</Link>}
+        {independent && <Link className="channel-team-link" to="/teams#your-channels">Your Channels</Link>}
         <h2>{group ? <button className="group-title" type="button" onClick={viewMembers}>{title}</button> : title}</h2>
         {team && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
           {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}</button>}
+        {independent && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
+          {current.members.length} {current.members.length === 1 ? 'member' : 'members'}</button>}
         {group && !typist && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
         {(partner || typist) && <p className="muted chat-presence" role="status" title={partner?.status}>
           {typist ? <>{partner ? 'Typing' : typingName + ' is typing'}<span className="typing-dots" aria-hidden="true"><i /><i /><i /></span><span className="sr-only">...</span></>

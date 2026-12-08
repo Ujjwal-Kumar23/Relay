@@ -3,7 +3,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { Conversation, Meeting, User } from '../models/index.js'
 import { HttpError, id, parse, text } from '../middleware/http.js'
-import { activeUsers, cardFields, channelIds, conversationAccess, conversationAudience, same } from '../services/access.js'
+import { activeUsers, cardFields, conversationAccess, conversationAudience, conversationFilter, isChannel, same } from '../services/access.js'
 import { notify } from '../services/activity.js'
 
 const input = z.object({
@@ -31,7 +31,7 @@ export function meetingRoutes(events, iceServers) {
     }), req.query)
     if (conversation) {
       const room = await conversationAccess(conversation, req.user.id)
-      if (room.kind !== 'channel') throw new HttpError(404, 'Channel not found')
+      if (!isChannel(room)) throw new HttpError(404, 'Channel not found')
       return res.json(await Meeting.find({ channelConversation: room.id, ...liveMeetings(), instant: true,
         startsAt: { $lte: new Date() }, endsAt: { $gt: new Date() }, cancelled: { $ne: true },
       }).select('title video endsAt').sort('-startsAt').limit(1))
@@ -44,7 +44,7 @@ export function meetingRoutes(events, iceServers) {
     if (!tagged.length) return res.json(meetings)
     const allowed = new Set((await Conversation.distinct('_id', {
       _id: { $in: tagged.map((meeting) => meeting.channelConversation) },
-      channel: { $in: await channelIds(req.user.id) },
+      ...await conversationFilter(req.user.id),
     })).map(String))
     res.json(meetings.filter((meeting) => !meeting.channelConversation || allowed.has(String(meeting.channelConversation))))
   })
@@ -107,7 +107,7 @@ async function meetingFields(data, owner) {
   if (data.conversation) {
     const conversation = await conversationAccess(data.conversation, owner)
     participants = (await conversationAudience(conversation)).map(String)
-    if (conversation.kind === 'channel') channelConversation = conversation.id
+    if (isChannel(conversation)) channelConversation = conversation.id
   }
   if (channelConversation) {
     participants = await User.distinct('_id', { _id: { $in: participants }, disabled: false })

@@ -5,7 +5,7 @@ import { Router, raw } from 'express'
 import { z } from 'zod'
 import { Attachment, Channel, Conversation, Message, Notification, Team, User } from '../models/index.js'
 import { HttpError, id, parse, text } from '../middleware/http.js'
-import { activeUsers, cardFields, clearedAt, conversationAccess, conversationAudience, conversationFilter, historyClauses, includes, same, searchTerm, visibleHistory } from '../services/access.js'
+import { activeUsers, cardFields, clearedAt, conversationAccess, conversationAudience, conversationFilter, historyClauses, includes, isChannel, same, searchTerm, visibleHistory } from '../services/access.js'
 import { notify } from '../services/activity.js'
 import { unreadByConversation } from '../services/unread.js'
 
@@ -26,7 +26,7 @@ export function chatRoutes(events) {
   router.get('/conversations/unread', async (req, res) => {
     const user = req.user._id
     const rows = await unreadByConversation(await conversationFilter(user), user)
-    const teams = rows.filter((row) => row.kind === 'channel').reduce((sum, row) => sum + row.total, 0)
+    const teams = rows.filter(isChannel).reduce((sum, row) => sum + row.total, 0)
     const total = rows.reduce((sum, row) => sum + row.total, 0)
     res.json({ total, chat: total - teams, teams })
   })

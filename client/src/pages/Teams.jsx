@@ -11,6 +11,7 @@ import { Panel } from '../components/ConversationDetails.jsx'
 import { People } from '../components/People.jsx'
 import { Empty, LoadState } from '../components/States.jsx'
 import { badgeText } from '../hooks/useUnread.js'
+import { IndependentChannels } from './IndependentChannels.jsx'
 import './Teams.css'
 
 const roleName = { owner: 'Owner', admin: 'Admin', member: 'Member' }
@@ -88,6 +89,7 @@ export function Teams() {
           </li>
         })}</ul> : <Empty title="No matching teams">Try a different team name.</Empty>}
       </section> : <Empty title="No teams yet">Create a team or accept an invitation.</Empty>)}
+    <IndependentChannels />
     {dialog && (dialog.mode === 'create' || team) && <TeamDialog key={dialog.mode + (dialog.id || '')}
       team={team} mode={dialog.mode} user={user} open={show} close={close} reload={reload} navigate={navigate} active={teamId} />}
   </section>

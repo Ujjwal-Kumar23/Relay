@@ -30,6 +30,8 @@
 .team-members .roster-name { flex: 1; }
 .team-members select { width: auto; }
 .team-members button { margin-inline-start: auto; }
+.independent-channels { margin-top: .45rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.independent-channel .pill { margin-inline-start: .2rem; background: #b51b36; color: white; }
 @media (max-width: 480px) {
   .team-tile { padding: .65rem; gap: .6rem; }
   .team-tile > .avatar { width: 2.65rem; height: 2.65rem; }

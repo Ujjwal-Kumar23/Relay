@@ -2,6 +2,11 @@ import { Attachment, Channel, Conversation, Invitation, Message, Notification, T
 
 async function purgeChannelData(storage, channels) {
   const conversations = await Conversation.distinct('_id', { kind: 'channel', channel: { $in: channels } })
+  await purgeConversationData(storage, conversations)
+  await Conversation.deleteMany({ _id: { $in: conversations }, kind: 'channel' })
+}
+
+async function purgeConversationData(storage, conversations) {
   const scope = { conversation: { $in: conversations } }
   const files = Attachment.find(scope).select('key storage').lean().cursor()
   for await (const file of files) {
@@ -12,7 +17,6 @@ async function purgeChannelData(storage, channels) {
   }
   await Message.deleteMany(scope)
   await Notification.deleteMany({ target: { $in: conversations.map((id) => '/chat/' + id) } })
-  await Conversation.deleteMany({ _id: { $in: conversations }, kind: 'channel' })
 }
 
 export async function purgeDeletedTeams(storage, now = Date.now()) {
@@ -38,6 +42,16 @@ export async function purgeDeletedTeams(storage, now = Date.now()) {
       await Channel.deleteOne({ _id: channel.id, deletedAt })
     } catch (error) {
       console.error('Channel deletion cleanup failed:', error.code ?? error.name)
+    }
+  }
+  const independent = { kind: 'independent', groupDeletedAt: deletedAt }
+  const conversations = await Conversation.find(independent).sort('groupDeletedAt').select('_id').limit(10)
+  for (const channel of conversations) {
+    try {
+      await purgeConversationData(storage, [channel._id])
+      await Conversation.deleteOne({ ...independent, _id: channel.id })
+    } catch (error) {
+      console.error('Independent channel cleanup failed:', error.code ?? error.name)
     }
   }
 }
