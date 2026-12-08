@@ -7,7 +7,7 @@ import { RichMessage } from '../components/RichMessage.jsx'
 import { VoiceButton } from '../components/VoiceButton.jsx'
 import { ChatMenu, ConversationPreferences } from '../components/ChatMenu.jsx'
 import { FileItem } from '../components/FileItem.jsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, Bold, Code, Copy, Ellipsis, Flag, Forward, Hash, ImagePlus, Info, Italic, MessageCirclePlus, MessagesSquare, Paperclip, Pencil, Phone, Pin, PinOff, Plus, Reply, Search, Send, Smile, Trash2, Video, X } from 'lucide-react'
@@ -30,6 +30,13 @@ const dateLabel = (value) => {
 }
 const time = (value) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 export const conversationTitle = (conversation, user) => conversation.title || conversation.members.filter((member) => member?._id !== user).map((member) => member?.name).join(', ') || 'Conversation'
+
+const desktopHeader = () => window.matchMedia('(min-width: 701px)')
+function subscribeToDesktopHeader(change) {
+  const media = desktopHeader()
+  media.addEventListener('change', change)
+  return () => media.removeEventListener('change', change)
+}
 
 export function Chat() {
   const { conversationId } = useParams()
@@ -167,6 +174,10 @@ function Thread({ id, current, user, refresh }) {
   const last = messages.at(-1)?._id
   const title = current ? conversationTitle(current, user.id) : 'Conversation'
   const partner = current?.kind === 'direct' && current.members.find((member) => member?._id !== user.id)
+  const desktop = useSyncExternalStore(subscribeToDesktopHeader, () => desktopHeader().matches)
+  const headerProfile = group ? { avatar: current.avatar, name: title } : partner && {
+    ...partner, avatar: partner.avatar || '/auth/avatars/' + encodeURIComponent(partner._id),
+  }
   const online = usePresence(partner?._id)
   const typist = Object.values(typing).at(-1)
   const typingName = current?.members.find((member) => member?._id === typist)?.name || 'Someone'
@@ -361,7 +372,8 @@ function Thread({ id, current, user, refresh }) {
     <header className="thread-header line split">
       <div className="thread-identity">
         <Link className="back-list" aria-label="All conversations" to="/"><ArrowLeft size={20} /></Link>
-        {partner && <span className="thread-avatar"><Avatar user={partner} /></span>}
+        {desktop ? headerProfile && <span className="desktop-thread-avatar"><Avatar user={headerProfile} refresh={Boolean(partner)} /></span>
+          : partner && <span className="thread-avatar"><Avatar user={partner} /></span>}
         <div className="thread-name"><h2>{group ? <button className="group-title" type="button" onClick={viewMembers}>{title}</button> : title}</h2>
         {group && !typist && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
         {(partner || typist) && <p className="muted chat-presence" role="status" title={partner?.status}>

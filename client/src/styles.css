@@ -411,6 +411,13 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 
 
 .thread-header { min-height: 58px; padding-block: .3rem; gap: .5rem; }
+@media (min-width: 701px) {
+  .thread-identity { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+  .thread-name { min-width: 0; }
+  .thread-name h2, .thread-name p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desktop-thread-avatar { display: inline-flex; flex: none; }
+  .desktop-thread-avatar .avatar { width: 40px; height: 40px; flex: none; }
+}
 .desktop-thread-actions { gap: .35rem; }
 .desktop-thread-actions > button { min-height: 2.1rem; padding: .28rem .55rem; }
 .group-title, .group-count { display: block; border: 0; padding: 0; background: transparent; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

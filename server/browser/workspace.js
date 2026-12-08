@@ -51,7 +51,7 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   const inbox = process.env.RELAY_TEST_MAILPIT
   let origin
   let resetLink
-  const { base, io } = await fixture(context, { frontend, sendReset: inbox && (async (to, token) => {
+  const { base, call, io } = await fixture(context, { frontend, sendReset: inbox && (async (to, token) => {
     const mailer = createResetMailer({ smtpUrl: 'smtp://127.0.0.1:1025', from: 'Relay <relay@example.test>', clientOrigin: origin })
     const info = await mailer(to, token)
     const result = await fetch(inbox + '/api/v1/messages')
@@ -199,6 +199,26 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await jordan.getByRole('link', { name: /Alex/ }).click()
   await jordan.waitForURL('**/chat/*')
   await alex.locator('.thread-header').getByText('Online', { exact: true }).waitFor()
+  const desktopAvatar = alex.locator('.thread-header .desktop-thread-avatar')
+  equal(await desktopAvatar.innerText(), 'J')
+  const avatarBounds = await desktopAvatar.boundingBox()
+  equal(avatarBounds.width, 40)
+  equal(avatarBounds.height, 40)
+  equal(await jordan.locator('.thread-header .desktop-thread-avatar').count(), 0)
+  ok(Math.abs((await jordan.locator('.thread-header .thread-avatar').boundingBox()).width - 34.4) < 1)
+
+  const jordanToken = await jordan.evaluate(() => sessionStorage.getItem('relay.session'))
+  await alex.bringToFront()
+  for (const [bytes, type] of [[png, 'image/png'], [Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'), 'image/gif']]) {
+    equal((await call('/auth/me/avatar', { method: 'PUT', token: jordanToken, body: new Blob([bytes], { type }) })).status, 200)
+    await alex.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await alex.waitForFunction(async (mime) => {
+      const image = document.querySelector('.desktop-thread-avatar img')
+      if (!image?.naturalWidth) return false
+      const response = await fetch(image.src).catch(() => null)
+      return response?.headers.get('content-type') === mime
+    }, type)
+  }
   const alexSocket = () => [...io.sockets.sockets.values()].find((socket) => socket.data.name === 'Alex')
   await alex.getByLabel('Message', { exact: true }).fill('Retained while offline')
   await desktop.setOffline(true)
@@ -455,7 +475,12 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   equal(await receipt.locator('time').count(), 2)
   await alex.keyboard.press('Escape')
   await alex.getByRole('button', { name: '3 members', exact: true }).click()
-  await alex.getByRole('dialog', { name: 'Group information' }).getByText('Owner', { exact: true }).waitFor()
+  const groupInfo = alex.getByRole('dialog', { name: 'Group information' })
+  await groupInfo.getByText('Owner', { exact: true }).waitFor()
+  equal(await desktopAvatar.innerText(), 'BG')
+  await groupInfo.getByLabel('Group profile picture').setInputFiles({ name: 'group.png', mimeType: 'image/png', buffer: png })
+  await desktopAvatar.locator('img').waitFor()
+  equal(await jordan.locator('.thread-header .desktop-thread-avatar').count(), 0)
   await alex.keyboard.press('Escape')
   await alex.goto(base + chat)
   await alex.locator('#startup-splash').waitFor({ state: 'detached' })
@@ -532,6 +557,8 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await alex.locator('.thread-header').getByText('Online', { exact: true }).waitFor()
   equal(await divider.evaluate((element) => getComputedStyle(element).borderInlineEndWidth), '1px')
   ok(await divider.evaluate((element) => getComputedStyle(element).borderInlineEndColor) !== lightDivider)
+  await desktopAvatar.locator('img').waitFor()
+  equal((await desktopAvatar.boundingBox()).width, 40)
   for (const [path, heading] of [['/calendar', 'Calendar'], ['/meetings', 'Meetings'], ['/files', 'Files'], ['/settings', 'Settings']]) {
     await jordan.goto(base + path)
     await jordan.getByRole('heading', { name: heading, exact: true }).waitFor()
