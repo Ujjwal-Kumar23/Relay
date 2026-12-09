@@ -17,6 +17,20 @@ export function PriorityTag({ priority }) {
   return <span className="message-priority-tag" data-priority={priority}><PriorityIcon priority={priority} size={15} />{priorityLabels[priority]}</span>
 }
 
+function menuPlacement(button) {
+  const { top, left, width } = button.getBoundingClientRect()
+  const menuWidth = Math.min(244, window.innerWidth - 16)
+  return {
+    theme: button.closest('[data-theme]')?.dataset.theme,
+    style: {
+      left: Math.max(8, Math.min(left + (width - menuWidth) / 2, window.innerWidth - menuWidth - 8)),
+      bottom: window.innerHeight - top + 8,
+      width: menuWidth,
+      maxHeight: Math.max(0, top - 16),
+    },
+  }
+}
+
 export function PrioritySelect({ value, change, canAnnounce, disabled }) {
   const [placement, setPlacement] = useState(null)
   const [expanded, setExpanded] = useState(false)
@@ -28,17 +42,7 @@ export function PrioritySelect({ value, change, canAnnounce, disabled }) {
 
   function toggle() {
     if (open) return setExpanded(false)
-    const { top, left, width } = trigger.current.getBoundingClientRect()
-    const menuWidth = Math.min(244, window.innerWidth - 16)
-    setPlacement({
-      theme: trigger.current.closest('[data-theme]')?.dataset.theme,
-      style: {
-        left: Math.max(8, Math.min(left + (width - menuWidth) / 2, window.innerWidth - menuWidth - 8)),
-        bottom: window.innerHeight - top + 8,
-        width: menuWidth,
-        maxHeight: Math.max(0, top - 16),
-      },
-    })
+    setPlacement(menuPlacement(trigger.current))
     setExpanded(true)
   }
 
@@ -46,7 +50,14 @@ export function PrioritySelect({ value, change, canAnnounce, disabled }) {
     if (!open) return
     const popup = menu.current
     const selected = popup.querySelector('[aria-checked="true"]') || popup.firstElementChild
-    selected.focus({ preventScroll: true })
+    const focusFrame = requestAnimationFrame(() => selected.focus({ preventScroll: true }))
+    function dismiss(event) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setExpanded(false)
+      trigger.current?.focus({ preventScroll: true })
+    }
     function closeOutside(event) {
       if (!popup.contains(event.target) && !trigger.current?.contains(event.target)) setExpanded(false)
     }
@@ -54,13 +65,16 @@ export function PrioritySelect({ value, change, canAnnounce, disabled }) {
       setExpanded(false)
     }
     function closeOnScroll(event) {
-      if (!popup.contains(event.target)) setExpanded(false)
+      if (!popup.contains(event.target)) setPlacement(menuPlacement(trigger.current))
     }
+    document.addEventListener('keydown', dismiss, true)
     document.addEventListener('pointerdown', closeOutside)
     document.addEventListener('focusin', closeOutside)
     window.addEventListener('resize', closeOnResize)
     window.addEventListener('scroll', closeOnScroll, true)
     return () => {
+      cancelAnimationFrame(focusFrame)
+      document.removeEventListener('keydown', dismiss, true)
       document.removeEventListener('pointerdown', closeOutside)
       document.removeEventListener('focusin', closeOutside)
       window.removeEventListener('resize', closeOnResize)
@@ -77,9 +91,8 @@ export function PrioritySelect({ value, change, canAnnounce, disabled }) {
     const items = Array.from(menu.current.children)
     const current = items.indexOf(document.activeElement)
     if (event.key === 'Tab') return close()
-    if (!['Escape', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    if (event.key === 'Escape') return close()
     const next = { ArrowDown: (current + 1) % items.length, ArrowUp: (current + items.length - 1) % items.length, Home: 0, End: items.length - 1 }
     items[next[event.key]].focus()
   }
