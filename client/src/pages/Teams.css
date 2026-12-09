@@ -1,5 +1,7 @@
 .teams-page { width: min(100%, 67rem); }
 .teams-heading { gap: .65rem; }
+.teams-heading-title { display: inline-flex; align-items: center; gap: .5rem; }
+.teams-heading-title > svg, .independent-channel .channel-card-icon { flex: none; color: var(--accent); }
 .teams-heading .primary { min-height: 2.75rem; }
 .teams-search { position: relative; }
 .teams-search svg { position: absolute; top: 50%; left: .9rem; transform: translateY(-50%); color: var(--muted); pointer-events: none; }

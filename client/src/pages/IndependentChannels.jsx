@@ -42,7 +42,7 @@ export function IndependentChannels() {
 
   return <section className="stack independent-channels" aria-labelledby="your-channels">
     <header className="line split teams-heading">
-      <h2 id="your-channels">Your Channels</h2>
+      <h2 id="your-channels" className="teams-heading-title"><Hash size={28} aria-hidden="true" />Your Channels</h2>
       <button className="primary" type="button" onClick={() => show('create')}><Plus size={18} />Create Channel</button>
     </header>
     {!!channels.length && <label className="teams-search"><Search size={19} aria-hidden="true" />
@@ -52,7 +52,9 @@ export function IndependentChannels() {
     <ul className="teams-list">{shown.map((channel) => <li className="card team-tile independent-channel" key={channel._id}>
       {channel.avatar ? <Avatar user={{ ...channel, name: channel.title }} /> : <span className="avatar" aria-hidden="true"><Hash size={22} /></span>}
       <div className="team-tile-text">
-        <Link className="team-tile-name" to={'/chat/' + channel._id}>{channel.title}</Link>
+        <Link className="team-tile-name" to={'/chat/' + channel._id}>
+          {channel.avatar && <Hash className="channel-card-icon" size={17} aria-hidden="true" />}{channel.title}
+        </Link>
         <div className="team-summary">
           <button type="button" onClick={() => show('members', channel._id)}><Users size={15} />{countLabel(channel.memberCount)}</button>
           <span aria-hidden="true">·</span><span>{roles[channel.role]}</span>

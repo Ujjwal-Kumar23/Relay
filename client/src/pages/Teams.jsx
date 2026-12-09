@@ -54,7 +54,7 @@ export function Teams() {
   const ownRole = (team) => team.members.find((member) => (member.user?._id || member.user) === user.id)?.role
 
   return <section className="page teams-page">
-      <header className="line split teams-heading"><h1>Teams</h1><button className="primary" type="button" onClick={() => show('create')}><Plus size={18} />Create team</button></header>
+      <header className="line split teams-heading"><h1 className="teams-heading-title"><Users size={28} aria-hidden="true" />Teams</h1><button className="primary" type="button" onClick={() => show('create')}><Plus size={18} />Create team</button></header>
       <label className="teams-search"><Search size={19} aria-hidden="true" /><input aria-label="Search teams" placeholder="Search teams..." type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <LoadState result={list} /><LoadState result={invitations} />
       {!!invitations.data?.length && <section className="stack" aria-label="Team invitations">
