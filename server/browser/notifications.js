@@ -210,13 +210,15 @@ test('presence and service-worker notifications in two signed-in tabs', { timeou
   await waitForNotice(() => submitted.find(({ options }) => options.body.includes('Retry desktop preview')))
   ok(injectedFailure)
   equal(submitted.filter(({ options }) => options.body.includes('Retry desktop preview')).length, 1)
-  for (const priority of ['Urgent', 'Important', 'Alert', 'Warning', 'Announcement']) {
-    const message = await post('/conversations/' + conversation._id + '/messages', sender.token, {
+  const group = await post('/conversations', sender.token, { title: 'Announcement group', members: [reader.user.id] })
+  for (const priority of ['FYI', 'Urgent', 'Important', 'Alert', 'Warning', 'Announcement']) {
+    const room = priority === 'Announcement' ? group : conversation
+    const message = await post('/conversations/' + room._id + '/messages', sender.token, {
       body: priority + ' desktop preview', priority: priority.toLowerCase(),
     })
     const tag = 'message-' + message._id
     const delivery = await waitForNotice(() => submitted.find(({ options }) => options.tag === tag))
-    ok(delivery.title.endsWith(priority))
+    ok(delivery.title.endsWith(priority === 'FYI' ? 'New message' : priority))
     equal(Boolean(delivery.options.requireInteraction), ['Urgent', 'Alert'].includes(priority))
     equal(submitted.filter(({ options }) => options.tag === tag).length, 1)
   }

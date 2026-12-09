@@ -151,7 +151,7 @@ export function useNotificationSound(user, path, navigate) {
 
   useEvent('new-message', (event) => {
     const mention = event.mention
-    const priority = event.priority !== 'normal' && priorityLabels[event.priority]
+    const priority = !['normal', 'fyi'].includes(event.priority) && priorityLabels[event.priority]
     const type = priority || (mention ? 'Mention' : 'New message')
     deliver({
       tag: 'message-' + event.message, category: mention ? 'mention' : event.kind || 'direct',

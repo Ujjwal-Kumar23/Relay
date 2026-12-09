@@ -92,7 +92,7 @@ export function chatRoutes(events) {
   router.get('/conversations/:conversationId', async (req, res) => {
     if (req.conversation.kind === 'channel') {
       const channel = await Channel.findOne({ _id: req.conversation.channel, deletedAt: null })
-      const team = channel && await Team.findOne({ _id: channel.team, deletedAt: null, 'members.user': req.user.id }).select('name members')
+      const team = channel && await Team.findOne({ _id: channel.team, deletedAt: null, 'members.user': req.user.id }).select('name members owner')
       if (!team) throw new HttpError(404, 'Channel not found')
       const audience = await conversationAudience(req.conversation)
       const members = await User.find({ _id: { $in: audience }, disabled: false }).select(cardFields)
@@ -276,10 +276,10 @@ export function chatRoutes(events) {
     if (mentions.all || priority === 'announcement') {
       const conversation = req.conversation
       const channel = conversation.kind === 'channel' && await Channel.findOne({ _id: conversation.channel, deletedAt: null }).select('team')
-      const team = channel && await Team.findOne({ _id: channel.team, deletedAt: null }).select('members')
+      const team = channel && await Team.findOne({ _id: channel.team, deletedAt: null }).select('members owner')
       const { canMentionAll, canAnnounce } = broadcastPermissions(conversation, req.user.id, team)
-      if (priority === 'announcement' && (!canAnnounce || input.announcement && conversation.kind !== 'channel')) {
-        throw new HttpError(403, 'Only team managers can post team channel announcements')
+      if (priority === 'announcement' && !canAnnounce) {
+        throw new HttpError(403, 'Only group, team, or channel owners can post announcements in their conversations')
       }
       if (mentions.all) {
         if (!canMentionAll) throw new HttpError(403, 'You do not have permission to mention everyone in this conversation')
@@ -295,10 +295,11 @@ export function chatRoutes(events) {
     })
     await Conversation.updateOne({ _id: req.conversation.id }, { $set: { updatedAt: new Date() } })
     publishNew(events, req, audience, message)
-    const enhanced = priority !== 'normal' || mentions.all
+    const label = priorityLabel(priority)
+    const enhanced = Boolean(label) || mentions.all
     const others = audience.filter((user) => !same(user, req.user.id) && (!enhanced || !includes(req.conversation.mutedBy, user)))
     const target = inboxPath(req.conversation)
-    const prefix = priorityLabel(priority) ? priorityLabel(priority) + ' · ' : ''
+    const prefix = label ? label + ' · ' : ''
     const mentioned = (user) => mentions.all || mentions.people.has(String(user))
     await Promise.all([
       notify(events, others.filter((user) => !mentioned(user)), 'message', prefix + req.user.name + ' sent a message', target, 'chat:' + message.id),
@@ -398,7 +399,9 @@ function broadcastPermissions(conversation, user, team) {
   const canMentionAll = conversation.kind === 'channel' ? Boolean(managed) : conversation.kind === 'group'
     ? same(conversation.creator, user) || includes(conversation.groupAdmins || [], user)
     : conversation.kind === 'independent' && same(conversation.creator, user)
-  return { canMentionAll, canAnnounce: conversation.kind !== 'channel' || Boolean(managed) }
+  const canAnnounce = conversation.kind === 'channel' ? same(team?.owner, user)
+    : ['group', 'independent'].includes(conversation.kind) && same(conversation.creator, user)
+  return { canMentionAll, canAnnounce }
 }
 
 function scanMentions(body) {

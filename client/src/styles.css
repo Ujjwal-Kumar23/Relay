@@ -95,11 +95,13 @@ label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 600; }
 .priority-select > span { color: var(--muted); font-size: .75rem; }
 .priority-select select { width: auto; min-height: 2rem; padding-block: .2rem; }
 [data-priority="urgent"] { --priority-color: #ad2438; }
+[data-priority="fyi"] { --priority-color: #176975; }
 [data-priority="important"] { --priority-color: #776000; }
 [data-priority="alert"] { --priority-color: #a24515; }
 [data-priority="warning"] { --priority-color: #895407; }
 [data-priority="announcement"] { --priority-color: #24599b; }
 [data-theme="dark"] [data-priority="urgent"] { --priority-color: #ff9aaa; }
+[data-theme="dark"] [data-priority="fyi"] { --priority-color: #91dbe4; }
 [data-theme="dark"] [data-priority="important"] { --priority-color: #f4d66c; }
 [data-theme="dark"] [data-priority="alert"] { --priority-color: #ffae80; }
 [data-theme="dark"] [data-priority="warning"] { --priority-color: #f3c378; }

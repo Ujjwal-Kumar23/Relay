@@ -32,6 +32,7 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
   }
   const desktop = await open(owner.token, 1440, direct._id)
   const phone = await open(member.token, 390, group._id)
+  equal(await desktop.getByLabel('Message priority').locator('option[value="announcement"]').count(), 0)
   const directInput = desktop.getByRole('textbox', { name: 'Message', exact: true })
   await directInput.fill('@')
   await desktop.getByRole('option', { name: 'Jordan', exact: true }).waitFor()
@@ -41,7 +42,7 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
   const selector = desktop.getByLabel('Message priority')
   const send = desktop.getByRole('button', { name: 'Send message' })
   await desktop.locator('.thread-header').getByRole('heading', { name: 'Project group' }).waitFor()
-  for (const priority of ['Normal', 'Urgent', 'Important', 'Alert', 'Warning', 'Announcement']) {
+  for (const priority of ['Normal', 'FYI', 'Urgent', 'Important', 'Alert', 'Warning', 'Announcement']) {
     await selector.selectOption(priority.toLowerCase())
     await input.fill('Sample ' + priority)
     await send.click()
@@ -61,11 +62,12 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
   await phoneInput.fill('@')
   await phone.getByRole('option', { name: 'Alex', exact: true }).waitFor()
   equal(await phone.getByRole('option', { name: '@all', exact: true }).count(), 0)
-  await phoneInput.fill('Mobile warning')
+  await phoneInput.fill('Mobile FYI')
   await phone.getByRole('button', { name: 'Composer tools', exact: true }).tap()
-  await phone.getByLabel('Message priority').selectOption('warning')
-  equal(await phone.locator('.mobile-priority').innerText(), 'Warning')
+  equal(await phone.getByLabel('Message priority').locator('option[value="announcement"]').count(), 0)
+  await phone.getByLabel('Message priority').selectOption('fyi')
+  equal(await phone.locator('.mobile-priority').innerText(), 'FYI')
   await phone.getByRole('button', { name: 'Send message' }).tap()
-  await desktop.locator('.received-message').filter({ hasText: 'Mobile warning' }).getByText('Warning', { exact: true }).waitFor()
+  await desktop.locator('.received-message').filter({ hasText: 'Mobile FYI' }).getByText('FYI', { exact: true }).waitFor()
   ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 })

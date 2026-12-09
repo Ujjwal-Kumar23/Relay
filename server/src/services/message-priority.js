@@ -1,9 +1,9 @@
-export const priorities = ['normal', 'urgent', 'important', 'alert', 'warning', 'announcement']
+export const priorities = ['normal', 'fyi', 'urgent', 'important', 'alert', 'warning', 'announcement']
 
 export function messagePriority(message) {
   return message.announcement ? 'announcement' : message.priority || 'normal'
 }
 
 export function priorityLabel(priority) {
-  return priority === 'normal' ? '' : priority[0].toUpperCase() + priority.slice(1)
+  return ['normal', 'fyi'].includes(priority) ? '' : priority[0].toUpperCase() + priority.slice(1)
 }

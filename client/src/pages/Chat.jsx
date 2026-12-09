@@ -592,7 +592,7 @@ function Thread({ id, current, user, refresh }) {
           <input type="file" multiple accept="image/*" aria-label="Upload images" disabled={sending || files.length >= 5}
             onChange={(event) => { addFiles([...event.target.files]); event.target.value = ''; showComposerTools(false) }} />
         </label>}
-        {!edit && <PrioritySelect value={priority} change={setPriority} canAnnounce={current?.kind !== 'channel' || current.canAnnounce} disabled={sending} />}
+        {!edit && <PrioritySelect value={priority} change={setPriority} canAnnounce={current?.canAnnounce === true} disabled={sending} />}
       </div>
       {!edit && priority !== 'normal' && <div className="mobile-priority"><PriorityTag priority={priority} /></div>}
       </div>
