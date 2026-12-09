@@ -210,6 +210,16 @@ test('presence and service-worker notifications in two signed-in tabs', { timeou
   await waitForNotice(() => submitted.find(({ options }) => options.body.includes('Retry desktop preview')))
   ok(injectedFailure)
   equal(submitted.filter(({ options }) => options.body.includes('Retry desktop preview')).length, 1)
+  for (const priority of ['Urgent', 'Important', 'Alert', 'Warning', 'Announcement']) {
+    const message = await post('/conversations/' + conversation._id + '/messages', sender.token, {
+      body: priority + ' desktop preview', priority: priority.toLowerCase(),
+    })
+    const tag = 'message-' + message._id
+    const delivery = await waitForNotice(() => submitted.find(({ options }) => options.tag === tag))
+    ok(delivery.title.endsWith(priority))
+    equal(Boolean(delivery.options.requireInteraction), ['Urgent', 'Alert'].includes(priority))
+    equal(submitted.filter(({ options }) => options.tag === tag).length, 1)
+  }
   const audio = await post('/meetings', sender.token, { title: 'Audio call', conversation: conversation._id, video: false })
   const video = await post('/meetings', sender.token, { title: 'Video call', conversation: conversation._id, video: true })
   for (const [meeting, type] of [[audio, 'audio'], [video, 'video']]) {

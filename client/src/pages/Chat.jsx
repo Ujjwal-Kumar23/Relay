@@ -1,4 +1,5 @@
 import { MessageReactions } from '../components/MessageReactions.jsx'
+import { PrioritySelect, PriorityTag } from '../components/MessagePriority.jsx'
 import { GroupDetails, MessageReceipts, Panel } from '../components/ConversationDetails.jsx'
 import { MessageActions } from '../components/MessageActions.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
@@ -99,7 +100,7 @@ export function Chat() {
             : ['group', 'independent'].includes(item.kind) ? <Avatar user={{ avatar: item.avatar, name: item.title }} />
             : <Avatar user={item.members.find((member) => member?._id !== user.id)} presence={item.kind === 'direct'} />}
           <span className="conversation-copy"><span>{conversationTitle(item, user.id)}</span>
-            {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{[a-f\d]{24}\}/gi, '@member') : 'Attachment'}</small>}</span>
+            {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{([a-f\d]{24}|all)\}/gi, (_, token) => token.toLowerCase() === 'all' ? '@all' : '@member') : 'Attachment'}</small>}</span>
           {item.latest && <time dateTime={item.latest.createdAt}>{new Date(item.latest.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>}{item.pinned && <Pin size={14} aria-label="Pinned chat" />}{item.unread > 0 && <strong className="pill" aria-label={item.unread + ' unread'}>{badgeText(item.unread)}</strong>}
         </Link><ChatMenu conversation={item} reload={conversations.reload}
           onMembers={item.kind === 'group' ? () => navigate('/chat/' + item._id, { state: { members: true } }) : undefined} /></div>)}
@@ -144,7 +145,8 @@ function Thread({ id, current, user, refresh }) {
   const [older, setOlder] = useState([])
   const [more, setMore] = useState(null)
   const [body, setBody] = useState('')
-  const mentions = useMentions(body, setBody, current?.members || [], user.id, editor)
+  const [edit, setEdit] = useState(null)
+  const mentions = useMentions(body, setBody, current?.members || [], user.id, editor, Boolean(current?.canMentionAll && !edit))
   const [atBottom, setAtBottom] = useState(true)
   const [firstUnread, setFirstUnread] = useState(null)
   const initialRead = useRef(false)
@@ -175,11 +177,10 @@ function Thread({ id, current, user, refresh }) {
   }
   const [sending, setSending] = useState(false)
   const [reply, setReply] = useState(null)
-  const [edit, setEdit] = useState(null)
   const [typing, setTyping] = useState({})
   const typingTimers = useRef(new Map())
   const typingSent = useRef(0)
-  const [announcement, setAnnouncement] = useState(false)
+  const [priority, setPriority] = useState('normal')
   const [pinnedOnly, setPinnedOnly] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [term, setTerm] = useState('')
@@ -368,7 +369,7 @@ function Thread({ id, current, user, refresh }) {
             uploaded.current.set(file, data._id)
             attachments.push(data._id)
           }
-          return api.post('/conversations/' + id + '/messages', { body: wireBody, replyTo: reply?._id, announcement, attachments })
+          return api.post('/conversations/' + id + '/messages', { body: wireBody, replyTo: reply?._id, priority, attachments })
         })
         if (!sent) return
         setFiles([])
@@ -377,7 +378,7 @@ function Thread({ id, current, user, refresh }) {
       mentions.load('')
       setReply(null)
       setEdit(null)
-      setAnnouncement(false)
+      setPriority('normal')
       result.reload()
     } finally {
       setSending(false)
@@ -480,7 +481,8 @@ function Thread({ id, current, user, refresh }) {
       {messages.filter((message) => !pinnedOnly || message.pinned).map((message, index, visible) => {
         const previous = visible[index - 1]
         const dayChanged = dateKey(previous?.createdAt) !== dateKey(message.createdAt)
-        const grouped = previous && !message.editedAt && !message.pinned && !message.announcement && !message.forwarded && !dayChanged && previous.author?._id === message.author?._id &&
+        const marker = message.announcement ? 'announcement' : message.priority || 'normal'
+        const grouped = previous && !message.editedAt && !message.pinned && marker === 'normal' && !message.forwarded && !dayChanged && previous.author?._id === message.author?._id &&
           Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 300000 && message._id !== firstUnread
         const original = byId.get(message.replyTo)
         const own = message.author?._id === user.id
@@ -489,11 +491,12 @@ function Thread({ id, current, user, refresh }) {
         return <div key={message._id}>
           {dayChanged && <div className="thread-divider">{dateLabel(message.createdAt)}</div>}
           {message._id === firstUnread && <div className="thread-divider unread-divider">Unread messages</div>}
-          <article className={'message ' + (own ? 'sent-message' : 'received-message') + (grouped ? ' grouped-message' : '') + (message.announcement ? ' announcement' : '')}>
+          <article className={'message ' + (own ? 'sent-message' : 'received-message') + (grouped ? ' grouped-message' : '')}>
           {showAuthor && <div className="message-avatar">{!grouped && <Avatar user={message.author} />}</div>}
           <div className="message-main">
             <div className="line message-meta">{showAuthor && !grouped && <strong>{message.author?.name || 'Former member'}</strong>}
-              {message.editedAt && <span>Edited</span>}{message.pinned && <span>Pinned</span>}{message.announcement && <span>Announcement</span>}{message.forwarded && <span>Forwarded</span>}</div>
+              {message.editedAt && <span>Edited</span>}{message.pinned && <span>Pinned</span>}{message.forwarded && <span>Forwarded</span>}</div>
+            <PriorityTag priority={marker} />
             {message.replyTo && <blockquote>{original?.body ? <RichMessage text={original.body.slice(0, 120)} members={current?.members} /> : 'Earlier message'}</blockquote>}
             <p className={message.deletedAt ? 'muted' : ''}>{message.deletedAt ? 'Message deleted' : <RichMessage text={message.body} members={current?.members} />}</p>
             {!message.deletedAt && message.attachments.map((file) => file && <FileItem key={file._id} file={file} />)}
@@ -552,7 +555,8 @@ function Thread({ id, current, user, refresh }) {
         <div className="composer-editor">
           {mentions.matches.length > 0 && <div id="mention-options" className="mention-options" role="listbox" aria-label="People in this conversation">
             {mentions.matches.map((member, index) => <div id={'mention-option-' + index} role="option" aria-selected={index === mentions.active}
-              key={member._id} onPointerDown={(event) => event.preventDefault()} onClick={() => mentions.select(member)}><Avatar user={member} />{member.name}</div>)}
+              key={member._id} onPointerDown={(event) => event.preventDefault()} onClick={() => mentions.select(member)}>
+              {member._id === 'all' ? <strong>@all</strong> : <><Avatar user={member} />{member.name}</>}</div>)}
           </div>}
           <textarea ref={editor} aria-label="Message" aria-keyshortcuts="Enter Shift+Enter" aria-autocomplete="list"
             aria-controls={mentions.matches.length ? 'mention-options' : undefined}
@@ -588,8 +592,9 @@ function Thread({ id, current, user, refresh }) {
           <input type="file" multiple accept="image/*" aria-label="Upload images" disabled={sending || files.length >= 5}
             onChange={(event) => { addFiles([...event.target.files]); event.target.value = ''; showComposerTools(false) }} />
         </label>}
-        {current?.kind === 'channel' && !edit && <label className="line"><input type="checkbox" checked={announcement} onChange={(event) => setAnnouncement(event.target.checked)} /> Announcement</label>}
+        {!edit && <PrioritySelect value={priority} change={setPriority} canAnnounce={current?.kind !== 'channel' || current.canAnnounce} disabled={sending} />}
       </div>
+      {!edit && priority !== 'normal' && <div className="mobile-priority"><PriorityTag priority={priority} /></div>}
       </div>
       {!edit && files.length > 0 && <ul className="attachment-previews line">{files.map((file, index) =>
         <li className="line" key={index}><Paperclip size={14} /><span>{file.name}</span>

@@ -1,5 +1,5 @@
 
-const token = /(https?:\/\/[^\s<>"\x60]+|(?<![\w@.])www\.[^\s<>"\x60]+|@\{[a-f\d]{24}\}|\*\*[^*\n]+\*\*|\x60[^\x60\n]+\x60|(?<!\w)_[^_\n]+_(?!\w))/gi
+const token = /(https?:\/\/[^\s<>"\x60]+|(?<![\w@.])www\.[^\s<>"\x60]+|@\{(?:[a-f\d]{24}|all)\}|\*\*[^*\n]+\*\*|\x60[^\x60\n]+\x60|(?<!\w)_[^_\n]+_(?!\w))/gi
 
 export function RichMessage({ text, members = [] }) {
   return text.split(token).map((part, index) => {
@@ -12,6 +12,7 @@ export function RichMessage({ text, members = [] }) {
         return <span key={index}><a className="message-link" href={url.href} target="_blank" rel="noopener noreferrer">{address}</a>{part.slice(address.length)}</span>
       } catch { return part }
     }
+    if (/^@\{all\}$/i.test(part)) return <strong className="mention" key={index}>@all</strong>
     if (/^@\{[a-f\d]{24}\}$/i.test(part)) {
       const name = members.find((member) => member?._id === part.slice(2, -1).toLowerCase())?.name
       return <strong className="mention" key={index}>@{name || 'member'}</strong>

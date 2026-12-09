@@ -1,3 +1,4 @@
+import { priorityLabels } from '../components/MessagePriority.jsx'
 import { useEffect, useRef } from 'react'
 import { api } from '../services/api.js'
 import { closeDesktop, closeMatchingDesktop, currentPermission, logNotificationFailure, notificationDiagnostic, setNotificationView, showDesktop, useNotificationPreferences, validRoute } from '../services/notifications.js'
@@ -96,7 +97,7 @@ export function useNotificationSound(user, path, navigate) {
     }
   }, [navigate, user.id])
 
-  function deliver({ tag, category, target, title, body, at, call = false }) {
+  function deliver({ tag, category, target, title, body, at, call = false, attention = false }) {
     const permission = currentPermission()
     notificationDiagnostic('socket-alert', { category, permission, visibility: document.visibilityState, focused: focused() })
     if (!enabled || !prefs[category]) {
@@ -131,7 +132,7 @@ export function useNotificationSound(user, path, navigate) {
         return
       }
       const result = await showDesktop(title, {
-        body, tag, timestamp, ...(!prefs.sound && { silent: true }),
+        body, tag, timestamp, ...(!prefs.sound && { silent: true }), ...(attention && { requireInteraction: true }),
         data: { path: target, account: user.id, ...(call && { expiresAt: timestamp + maxAge }) },
         ...(call && { actions: [{ action: 'accept', title: 'Open call' }, { action: 'decline', title: 'Decline' }] }),
       }, { suppressWhileViewing: true }).catch((error) => {
@@ -150,10 +151,14 @@ export function useNotificationSound(user, path, navigate) {
 
   useEvent('new-message', (event) => {
     const mention = event.mention
+    const priority = event.priority !== 'normal' && priorityLabels[event.priority]
+    const type = priority || (mention ? 'Mention' : 'New message')
     deliver({
       tag: 'message-' + event.message, category: mention ? 'mention' : event.kind || 'direct',
-      target: '/chat/' + event.id, title: mention ? 'Relay \u2014 Mention' : 'Relay \u2014 New message', at: event.at,
-      body: [event.sender, event.title, prefs.preview ? event.preview || 'Sent an attachment' : 'Sent you a message'].filter(Boolean).join('\n'),
+      target: '/chat/' + event.id, title: 'Relay \u2014 ' + type, at: event.at,
+      attention: ['urgent', 'alert'].includes(event.priority),
+      body: [event.sender, event.title, event.mentionAll && 'Mentioned everyone',
+        prefs.preview ? event.preview || 'Sent an attachment' : 'Sent you a message'].filter(Boolean).join('\n'),
     })
   })
   useEvent('incoming-call', (event) => deliver({

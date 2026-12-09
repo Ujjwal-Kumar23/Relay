@@ -175,6 +175,13 @@ export async function showDesktop(title, options, { suppressWhileViewing = false
         notificationDiagnostic('active-view')
         return 'viewed'
       }
+      if (suppressWhileViewing && wire.tag && registration.getNotifications) {
+        const existing = await bounded(registration.getNotifications({ tag: wire.tag }), 2000).catch(() => [])
+        if (existing.some((notice) => notice.data?.account === wire.data?.account)) {
+          notificationDiagnostic('suppressed', { reason: 'already-submitted' })
+          return 'submitted'
+        }
+      }
       if (state?.source) wire.data = { ...wire.data, source: state.source }
       await bounded(registration.showNotification(title, wire), 5000)
       notificationDiagnostic('submitted', { method: 'service-worker' })

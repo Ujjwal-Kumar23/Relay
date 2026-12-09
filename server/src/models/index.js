@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { priorities } from '../services/message-priority.js'
 
 const { Schema } = mongoose
 const ref = (model, required = true) => ({ type: Schema.Types.ObjectId, ref: model, required })
@@ -36,6 +37,7 @@ export const Conversation = model('Conversation', {
   avatar: String, avatarData: { type: Buffer, select: false }, avatarMime: { type: String, select: false },
   groupDeletedAt: Date, groupAdmins: [ref('User')], clearedAt: { type: Map, of: Date, default: {} },
   reads: { type: Map, of: Date, default: {} },
+  lastAllMentionAt: { type: Date, select: false },
 }, [[{ members: 1, updatedAt: -1 }], [{ directKey: 1 }, { unique: true, sparse: true }], [{ channel: 1 }, { unique: true, sparse: true }],
   [{ kind: 1, groupDeletedAt: 1 }, { partialFilterExpression: { kind: 'independent' } }]])
 
@@ -43,6 +45,8 @@ export const Message = model('Message', {
   conversation: ref('Conversation'), author: ref('User'), body: { type: String, maxlength: 4000, default: '' },
   replyTo: ref('Message', false), attachments: [ref('Attachment')], pinned: Boolean,
   editedAt: Date, deletedAt: Date, announcement: Boolean,
+  priority: { type: String, enum: priorities, default: 'normal' },
+  mentionedUsers: [ref('User')], mentionsAll: { type: Boolean, default: false },
   forwarded: Boolean,
   readBy: { type: Map, of: Date, select: false },
   reactions: { type: Map, of: [ref('User')], default: {} },

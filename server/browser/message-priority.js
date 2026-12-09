@@ -1,0 +1,71 @@
+import { equal, ok } from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+import { chromium } from 'playwright-core'
+import { fixture } from '../test-support/fixture.js'
+
+test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 }, async (context) => {
+  const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
+  const { base, call } = await fixture(context, { frontend })
+  async function register(name, theme) {
+    const response = await call('/auth/register', { method: 'POST', body: {
+      name, email: name.toLowerCase() + '@example.test', password: 'relay-priority-browser-password',
+    } })
+    equal(response.status, 201)
+    const result = await response.json()
+    await call('/auth/me', { token: result.token, method: 'PATCH', body: { theme, onboarded: true } })
+    return result
+  }
+  const [owner, member] = await Promise.all([register('Alex', 'light'), register('Jordan', 'dark')])
+  const direct = await call('/conversations', { token: owner.token, method: 'POST', body: { members: [member.user.id] } }).then((response) => response.json())
+  const group = await call('/conversations', { token: owner.token, method: 'POST', body: { title: 'Project group', members: [member.user.id] } }).then((response) => response.json())
+  const browser = await chromium.launch(process.env.RELAY_TEST_BROWSER
+    ? { executablePath: process.env.RELAY_TEST_BROWSER } : { channel: 'msedge' })
+  context.after(() => browser.close())
+  async function open(token, width, conversation) {
+    const mobile = width < 700
+    const page = await browser.newPage({ viewport: { width, height: 844 }, isMobile: mobile, hasTouch: mobile })
+    await page.addInitScript((value) => sessionStorage.setItem('relay.session', value), token)
+    await page.goto(base + '/chat/' + conversation)
+    await page.getByRole('textbox', { name: 'Message', exact: true }).waitFor()
+    return page
+  }
+  const desktop = await open(owner.token, 1440, direct._id)
+  const phone = await open(member.token, 390, group._id)
+  const directInput = desktop.getByRole('textbox', { name: 'Message', exact: true })
+  await directInput.fill('@')
+  await desktop.getByRole('option', { name: 'Jordan', exact: true }).waitFor()
+  equal(await desktop.getByRole('option', { name: '@all', exact: true }).count(), 0)
+  await desktop.goto(base + '/chat/' + group._id)
+  const input = desktop.getByRole('textbox', { name: 'Message', exact: true })
+  const selector = desktop.getByLabel('Message priority')
+  const send = desktop.getByRole('button', { name: 'Send message' })
+  await desktop.locator('.thread-header').getByRole('heading', { name: 'Project group' }).waitFor()
+  for (const priority of ['Normal', 'Urgent', 'Important', 'Alert', 'Warning', 'Announcement']) {
+    await selector.selectOption(priority.toLowerCase())
+    await input.fill('Sample ' + priority)
+    await send.click()
+    const received = phone.locator('.received-message').filter({ hasText: 'Sample ' + priority })
+    await received.waitFor()
+    if (priority === 'Normal') equal(await received.locator('.message-priority-tag').count(), 0)
+    else equal(await received.locator('.message-priority-tag').innerText(), priority)
+    equal(await selector.inputValue(), 'normal')
+  }
+  await input.fill('@')
+  await desktop.getByRole('option', { name: '@all', exact: true }).click()
+  await input.press('End')
+  await input.pressSequentially('check this update')
+  await send.click()
+  await phone.locator('.message-list .mention').getByText('@all', { exact: true }).waitFor()
+  const phoneInput = phone.getByRole('textbox', { name: 'Message', exact: true })
+  await phoneInput.fill('@')
+  await phone.getByRole('option', { name: 'Alex', exact: true }).waitFor()
+  equal(await phone.getByRole('option', { name: '@all', exact: true }).count(), 0)
+  await phoneInput.fill('Mobile warning')
+  await phone.getByRole('button', { name: 'Composer tools', exact: true }).tap()
+  await phone.getByLabel('Message priority').selectOption('warning')
+  equal(await phone.locator('.mobile-priority').innerText(), 'Warning')
+  await phone.getByRole('button', { name: 'Send message' }).tap()
+  await desktop.locator('.received-message').filter({ hasText: 'Mobile warning' }).getByText('Warning', { exact: true }).waitFor()
+  ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})

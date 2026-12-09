@@ -90,7 +90,25 @@ label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 600; }
 .composer-row textarea { flex: 1; }
 .message-list { overflow: auto; padding: .9rem clamp(.75rem, 4vw, 2.5rem); }
 .message { display: flex; gap: .65rem; padding: .8rem .45rem; border-bottom: 1px solid var(--border); }
-.message.announcement { border-left: .25rem solid #36a885; padding-left: .75rem; }
+.message-priority-tag, .priority-select { display: inline-flex; align-items: center; gap: .3rem; color: var(--priority-color, var(--accent)); }
+.message-priority-tag { margin-bottom: .25rem; font-size: .75rem; font-weight: 700; }
+.priority-select > span { color: var(--muted); font-size: .75rem; }
+.priority-select select { width: auto; min-height: 2rem; padding-block: .2rem; }
+[data-priority="urgent"] { --priority-color: #ad2438; }
+[data-priority="important"] { --priority-color: #776000; }
+[data-priority="alert"] { --priority-color: #a24515; }
+[data-priority="warning"] { --priority-color: #895407; }
+[data-priority="announcement"] { --priority-color: #24599b; }
+[data-theme="dark"] [data-priority="urgent"] { --priority-color: #ff9aaa; }
+[data-theme="dark"] [data-priority="important"] { --priority-color: #f4d66c; }
+[data-theme="dark"] [data-priority="alert"] { --priority-color: #ffae80; }
+[data-theme="dark"] [data-priority="warning"] { --priority-color: #f3c378; }
+[data-theme="dark"] [data-priority="announcement"] { --priority-color: #9cc8ff; }
+.mobile-priority { display: none; }
+@media (max-width: 700px) {
+  .mobile-priority { display: block; padding-inline: .35rem; }
+  .priority-select select { width: 100%; min-height: 2.35rem; }
+}
 .message-main { min-width: 0; flex: 1; }
 .message p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-meta { gap: .5rem; margin-bottom: .2rem; }

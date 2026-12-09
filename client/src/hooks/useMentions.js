@@ -1,10 +1,12 @@
 import { useState } from 'react'
 
+const everyone = { _id: 'all', name: 'all' }
+
 export function readDraft(text, members = []) {
   const mentions = []
   let offset = 0
-  const body = text.replace(/@\{([a-f\d]{24})\}/gi, (token, id, index) => {
-    const member = members.find((person) => person?._id === id.toLowerCase())
+  const body = text.replace(/@\{([a-f\d]{24}|all)\}/gi, (token, id, index) => {
+    const member = id.toLowerCase() === 'all' ? everyone : members.find((person) => person?._id === id.toLowerCase())
     if (!member) return token
     const label = '@' + member.name
     const start = index + offset
@@ -15,11 +17,11 @@ export function readDraft(text, members = []) {
   return { body, mentions }
 }
 
-export function useMentions(body, setBody, members, userId, editor) {
+export function useMentions(body, setBody, members, userId, editor, allowAll) {
   const [mentions, setMentions] = useState([])
   const [query, setQuery] = useState(null)
   const [active, setActive] = useState(0)
-  const matches = query ? members.filter((member) => member && member._id !== userId &&
+  const matches = query ? [...(allowAll ? [everyone] : []), ...members].filter((member) => member && member._id !== userId &&
     member.name.toLowerCase().includes(query.value.toLowerCase())).slice(0, 8) : []
 
   function change(value, caret, detect = true) {
@@ -65,7 +67,7 @@ export function useMentions(body, setBody, members, userId, editor) {
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       setActive((index) => (index + (event.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length)
     } else if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey)) {
-      select(matches[active])
+      select(matches[active % matches.length])
     } else return false
     event.preventDefault()
     return true
