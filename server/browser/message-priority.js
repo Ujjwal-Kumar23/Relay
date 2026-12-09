@@ -84,6 +84,7 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
   await priorityOption(phone, 'Normal').waitFor()
   equal(await priorityOption(phone, 'Announcement').count(), 0)
   await priorityOption(phone, 'FYI').tap()
+  equal(await priorityButton(phone).getAttribute('aria-label'), 'Message priority: FYI')
   equal(await phone.locator('.mobile-priority').innerText(), 'FYI')
   await phone.getByRole('button', { name: 'Send message' }).tap()
   await desktop.locator('.received-message').filter({ hasText: 'Mobile FYI' }).getByText('FYI', { exact: true }).waitFor()

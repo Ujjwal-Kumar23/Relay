@@ -264,7 +264,9 @@ function Thread({ id, current, user, refresh }) {
   const conversationReady = Boolean(current)
   useEffect(() => {
     if (!composerTools) return
-    const dismiss = (event) => { if (!tools.current?.contains(event.target)) showComposerTools(false) }
+    const dismiss = (event) => {
+      if (!tools.current?.contains(event.target) && !event.target.closest?.('.priority-menu')) showComposerTools(false)
+    }
     const escape = (event) => {
       if (event.key === 'Escape' && !event.defaultPrevented) {
         showComposerTools(false)
