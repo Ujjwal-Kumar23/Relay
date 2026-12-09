@@ -40,13 +40,14 @@ export function IndependentChannels() {
   useEvent('message', refreshUnread)
   useEvent('read', refreshUnread)
 
-  return <section className="stack independent-channels" aria-labelledby="your-channels">
-    <header className="line split teams-heading">
-      <h2 id="your-channels" className="teams-heading-title"><Hash size={28} aria-hidden="true" />Your Channels</h2>
+  return <section className="stack teams-column independent-channels" aria-labelledby="your-channels">
+    <header className="teams-heading">
+      <h2 className="teams-heading-title"><Hash size={28} aria-hidden="true" />Channels</h2>
       <button className="primary" type="button" onClick={() => show('create')}><Plus size={18} />Create Channel</button>
     </header>
-    {!!channels.length && <label className="teams-search"><Search size={19} aria-hidden="true" />
-      <input type="search" aria-label="Search channels" placeholder="Search channels..." value={query} onChange={(event) => setQuery(event.target.value)} /></label>}
+    <label className="teams-search"><Search size={19} aria-hidden="true" />
+      <input type="search" aria-label="Search channels" placeholder="Search channels..." value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+    <h3 className="teams-list-title" id="your-channels">Your Channels</h3>
     <LoadState result={list} />
     {list.data && !shown.length && <p className="muted">{channels.length ? 'No matching channels.' : 'No channels yet. Create one to work with people across teams.'}</p>}
     <ul className="teams-list">{shown.map((channel) => <li className="card team-tile independent-channel" key={channel._id}>

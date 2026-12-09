@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { fixture } from '../test-support/fixture.js'
 
-test('Independent channels work below Teams on desktop and mobile', { timeout: 75_000 }, async (context) => {
+test('Team and independent channel columns work on desktop and stack on mobile', { timeout: 75_000 }, async (context) => {
   const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
   const { base, call } = await fixture(context, { frontend })
   async function register(name, theme) {
@@ -33,10 +33,15 @@ test('Independent channels work below Teams on desktop and mobile', { timeout: 7
   }
   const owner = await open(ownerToken, 1200)
   const member = await open(memberToken, 390)
-  const teams = owner.getByRole('heading', { name: 'Your teams', exact: true })
-  const channels = owner.getByRole('heading', { name: 'Your Channels', exact: true })
-  await teams.waitFor()
-  ok((await teams.boundingBox()).y < (await channels.boundingBox()).y)
+  const teams = await owner.getByRole('region', { name: 'Teams', exact: true }).boundingBox()
+  const channels = await owner.getByRole('region', { name: 'Your Channels', exact: true }).boundingBox()
+  ok(teams.x + teams.width < channels.x)
+  equal(teams.y, channels.y)
+  ok(Math.abs(teams.width - channels.width) <= 1)
+  const mobileTeams = await member.getByRole('region', { name: 'Teams', exact: true }).boundingBox()
+  const mobileChannels = await member.getByRole('region', { name: 'Your Channels', exact: true }).boundingBox()
+  ok(mobileChannels.y >= mobileTeams.y + mobileTeams.height)
+  equal(mobileTeams.x, mobileChannels.x)
   await owner.getByRole('button', { name: 'Create Channel', exact: true }).click()
   const create = owner.getByRole('dialog', { name: 'Create Channel', exact: true })
   await create.getByLabel('Channel name', { exact: true }).fill('Project Sync')
