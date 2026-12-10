@@ -1,6 +1,7 @@
 import { deepEqual, equal, ok } from 'node:assert/strict'
 import { test } from 'node:test'
-import { Notification } from '../src/models/index.js'
+import { Message, Notification } from '../src/models/index.js'
+import { notifyMessage } from '../src/services/activity.js'
 import { fixture } from '../test-support/fixture.js'
 
 test('Message priorities and @all use authorized audiences and one alert per recipient', { timeout: 35_000 }, async (context) => {
@@ -50,6 +51,12 @@ test('Message priorities and @all use authorized audiences and one alert per rec
   }
   equal((await owner.send(direct._id, { body: 'Forbidden', priority: 'announcement' })).status, 403)
   equal((await owner.send(direct._id, { body: 'Forbidden', priority: 'action-needed' })).status, 403)
+  const late = await Message.create({ author: owner.id, conversation: direct._id, body: 'Notification arrives after read' })
+  equal((await member.request('/conversations/' + direct._id + '/read', 'PUT', { message: late.id })).status, 204)
+  await notifyMessage(events, [member.id], 'message', late.body, late)
+  const lateNotice = await Notification.findOne({ dedupe: 'chat:' + late.id + ':' + member.id })
+  equal(lateNotice.readInConversation, true)
+  ok(lateNotice.readAt)
   equal((await member.send(direct._id, { body: 'Forbidden', announcement: true })).status, 403)
   equal((await owner.request('/conversations/' + direct._id).then((response) => response.json())).canAnnounce, false)
   equal((await owner.send(direct._id, { body: 'Invalid', priority: 'critical' })).status, 400)
@@ -104,6 +111,19 @@ test('Message priorities and @all use authorized audiences and one alert per rec
     const edit = await owner.request('/conversations/' + room + '/messages/' + message._id, 'PATCH', { body: '@{all} edited' })
     equal(edit.status, 200)
     equal(await Notification.countDocuments({ user: member.id, target: '/chat/' + room }), before + 1)
+    const later = await owner.send(room, { body: 'Still unread' }).then((response) => response.json())
+    const unrelated = await Notification.create({ user: member.id, kind: 'meeting', text: 'Meeting reminder', target: '/chat/' + room })
+    equal((await member.request('/conversations/' + room + '/read', 'PUT', { message: message._id })).status, 204)
+    const notice = await Notification.findOne({ dedupe: 'chat:' + message._id + ':' + member.id })
+    equal(notice.kind, 'mention')
+    equal(notice.readInConversation, true)
+    ok(notice.readAt)
+    const activity = await member.request('/activity').then((response) => response.json())
+    ok(!activity.items.some((item) => item._id === notice.id))
+    ok(activity.items.some((item) => item.dedupe === 'chat:' + later._id + ':' + member.id && !item.readAt))
+    ok(activity.items.some((item) => item._id === unrelated.id && !item.readAt))
+    equal(await Notification.countDocuments({ dedupe: 'chat:' + message._id + ':' + muted.id, readAt: { $ne: null } }), 0)
+    equal((await member.request('/conversations/' + room + '/messages').then((response) => response.json())).messages.some((item) => item._id === message._id), true)
   }
   equal((await owner.request(teamPath + '/members/' + member.id, 'PUT', { role: 'admin' })).status, 204)
   equal((await member.send(general.conversation, { body: 'Admin is not the owner', priority: 'announcement' })).status, 403)

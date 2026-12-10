@@ -10,7 +10,7 @@ export function activityRoutes(events) {
   })
   router.get('/activity', async (req, res) => {
     const [items, unread] = await Promise.all([
-      Notification.find({ ...liveNotices(), user: req.user.id }).sort('-createdAt').limit(100),
+      Notification.find({ ...liveNotices(), user: req.user.id, readInConversation: { $ne: true } }).sort('-createdAt').limit(100),
       Notification.countDocuments({ ...liveNotices(), user: req.user.id, readAt: null }),
     ])
     res.json({ items, unread })

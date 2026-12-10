@@ -72,7 +72,7 @@ export const Meeting = model('Meeting', {
 }, [[{ participants: 1, startsAt: 1 }], [{ reminderAt: 1 }], [{ instant: 1, createdAt: 1, endsAt: 1 }], [{ channelConversation: 1, endsAt: 1 }, { sparse: true }]])
 
 export const Notification = model('Notification', {
-  user: ref('User'), kind: names(40), text: names(220), target: String, readAt: Date, dedupe: String,
+  user: ref('User'), kind: names(40), text: names(220), target: String, readAt: Date, dedupe: String, readInConversation: Boolean,
 }, [[{ user: 1, createdAt: -1 }], [{ dedupe: 1 }, { unique: true, sparse: true }]])
 
 export const Attachment = model('Attachment', {

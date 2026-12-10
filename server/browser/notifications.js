@@ -8,6 +8,67 @@ import { chromium } from 'playwright-core'
 import { io } from 'socket.io-client'
 import { fixture } from '../test-support/fixture.js'
 
+test('reading a message on mobile clears Activity and badges in another session', { timeout: 75_000 }, async (context) => {
+  const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
+  const { base, call } = await fixture(context, { frontend })
+  async function register(name) {
+    const response = await call('/auth/register', { method: 'POST',
+      body: { name, email: name.toLowerCase() + '@activity.example', password: 'activity-sync-test-password' } })
+    equal(response.status, 201)
+    const account = await response.json()
+    await call('/auth/me', { token: account.token, method: 'PATCH', body: { onboarded: true } })
+    return account
+  }
+  const [sender, reader, other] = await Promise.all(['Morgan', 'Jordan', 'Alex'].map(register))
+  async function chat(account) {
+    const response = await call('/conversations', { token: account.token, method: 'POST', body: { members: [reader.user.id] } })
+    equal(response.status, 201)
+    return (await response.json())._id
+  }
+  const [conversation, unrelated] = await Promise.all([chat(sender), chat(other)])
+  const browser = await chromium.launch(process.env.RELAY_TEST_BROWSER
+    ? { executablePath: process.env.RELAY_TEST_BROWSER } : { channel: 'msedge' })
+  context.after(() => browser.close())
+  async function open(account, path, mobile = false) {
+    const page = await browser.newPage({ viewport: { width: mobile ? 390 : 1440, height: 900 }, isMobile: mobile, hasTouch: mobile })
+    await page.addInitScript((token) => sessionStorage.setItem('relay.session', token), account.token)
+    await page.goto(base + path)
+    await page.locator('#startup-splash').waitFor({ state: 'detached' })
+    return page
+  }
+  const activity = await open(reader, '/activity')
+  const sending = await open(sender, '/chat/' + conversation)
+  const nav = activity.locator('#workspace-rail')
+  const activityBadge = nav.getByRole('link', { name: 'Activity', exact: true }).locator('.rail-count')
+  const chatBadge = nav.getByRole('link', { name: 'Chat', exact: true }).locator('.rail-count')
+  async function send(account, id, body, priority = 'normal') {
+    const response = await call('/conversations/' + id + '/messages', { token: account.token, method: 'POST', body: { body, priority } })
+    equal(response.status, 201)
+  }
+  await send(sender, conversation, 'Read this on mobile', 'urgent')
+  await send(other, unrelated, 'Keep this unread')
+  await activity.getByText('Urgent · Morgan sent a message', { exact: true }).waitFor()
+  await activityBadge.getByText('2', { exact: true }).waitFor()
+  await chatBadge.getByText('2', { exact: true }).waitFor()
+
+  const phone = await open(reader, '/chat/' + conversation, true)
+  await phone.bringToFront()
+  await phone.locator('.message-list').getByText('Read this on mobile', { exact: true }).waitFor()
+  await activity.getByText('Urgent · Morgan sent a message', { exact: true }).waitFor({ state: 'hidden' })
+  await activityBadge.getByText('1', { exact: true }).waitFor()
+  await chatBadge.getByText('1', { exact: true }).waitFor()
+  await sending.locator('.sent-message').getByText('Seen', { exact: true }).waitFor()
+  await activity.reload()
+  await activity.getByText('Alex sent a message', { exact: true }).waitFor()
+  equal(await activity.getByText('Urgent · Morgan sent a message', { exact: true }).count(), 0)
+  await activity.getByRole('button', { name: 'Mark read', exact: true }).click()
+  await activityBadge.waitFor({ state: 'hidden' })
+  await send(other, unrelated, 'Still here')
+  await activityBadge.getByText('1', { exact: true }).waitFor()
+  await activity.getByRole('button', { name: 'Mark all read', exact: true }).click()
+  await activityBadge.waitFor({ state: 'hidden' })
+})
+
 test('presence and service-worker notifications in two signed-in tabs', { timeout: 85_000 }, async (context) => {
   const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
   const { base, call, io: realtime } = await fixture(context, { frontend })

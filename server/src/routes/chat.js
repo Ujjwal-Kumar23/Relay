@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { Attachment, Channel, Conversation, Message, Notification, Team, User } from '../models/index.js'
 import { HttpError, id, parse, text } from '../middleware/http.js'
 import { activeUsers, cardFields, clearedAt, conversationAccess, conversationAudience, conversationFilter, historyClauses, includes, isChannel, same, searchTerm, visibleHistory } from '../services/access.js'
-import { notify } from '../services/activity.js'
+import { notifyMessage, readMessageNotices } from '../services/activity.js'
 import { unreadByConversation } from '../services/unread.js'
 import { messagePriority, priorities, priorityLabel } from '../services/message-priority.js'
 
@@ -249,6 +249,8 @@ export function chatRoutes(events) {
     const result = await Conversation.updateOne({ _id: req.conversation.id }, {
       $max: { ['reads.' + req.user.id]: message.createdAt },
     }, { timestamps: false })
+    const noticesChanged = await readMessageNotices(req.conversation, req.user.id, message.createdAt)
+    if (noticesChanged) events.publish([req.user.id], 'activity', {})
     if (result.modifiedCount) {
       const audience = await conversationAudience(req.conversation)
       events.publish([req.user.id], 'read', { id: req.conversation.id, user: req.user.id, message: message.id, at: message.createdAt })
@@ -301,12 +303,11 @@ export function chatRoutes(events) {
     const label = priorityLabel(priority)
     const enhanced = Boolean(label) || mentions.all
     const others = audience.filter((user) => !same(user, req.user.id) && (!enhanced || !includes(req.conversation.mutedBy, user)))
-    const target = inboxPath(req.conversation)
     const prefix = label ? label + ' · ' : ''
     const mentioned = (user) => mentions.all || mentions.people.has(String(user))
     await Promise.all([
-      notify(events, others.filter((user) => !mentioned(user)), 'message', prefix + req.user.name + ' sent a message', target, 'chat:' + message.id),
-      notify(events, others.filter(mentioned), 'mention', prefix + req.user.name + (mentions.all ? ' mentioned everyone' : ' mentioned you'), target, 'chat:' + message.id),
+      notifyMessage(events, others.filter((user) => !mentioned(user)), 'message', prefix + req.user.name + ' sent a message', message),
+      notifyMessage(events, others.filter(mentioned), 'mention', prefix + req.user.name + (mentions.all ? ' mentioned everyone' : ' mentioned you'), message),
     ]).catch(console.error)
     res.status(201).json(await shape(Message.findById(message.id)))
   })
@@ -321,8 +322,8 @@ export function chatRoutes(events) {
     await Conversation.updateOne({ _id: req.conversation.id }, { $set: { updatedAt: new Date() } })
     const audience = await conversationAudience(req.conversation)
     publishNew(events, req, audience, copy)
-    await notify(events, audience.filter((user) => !same(user, req.user.id)), 'message',
-      req.user.name + ' forwarded a message', inboxPath(req.conversation), 'chat:' + copy.id).catch(console.error)
+    await notifyMessage(events, audience.filter((user) => !same(user, req.user.id)), 'message',
+      req.user.name + ' forwarded a message', copy).catch(console.error)
     res.status(201).json(await shape(Message.findById(copy.id)))
   })
 
@@ -353,7 +354,7 @@ export function chatRoutes(events) {
     const changed = await shape(Message.findOneAndUpdate(filter, update, { returnDocument: 'after' }))
     if (!changed) throw new HttpError(404, 'Message not found')
     events.publish(await conversationAudience(req.conversation), 'message', { id: req.conversation.id, unreadChanged: Boolean(input.remove) })
-    if (newMentions.length) await notify(events, newMentions, 'mention', req.user.name + ' mentioned you', inboxPath(req.conversation), 'chat:' + message.id).catch(console.error)
+    if (newMentions.length) await notifyMessage(events, newMentions, 'mention', req.user.name + ' mentioned you', message).catch(console.error)
     res.json(changed)
   })
 
