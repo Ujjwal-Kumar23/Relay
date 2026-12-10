@@ -95,7 +95,7 @@
 .workspace .inbox-list { border: 0; background: transparent; }
 .workspace .thread, .workspace .thread-welcome { background: var(--glass-bar); }
 .workspace .thread-header, .workspace .composer { background: transparent; }
-.workspace .composer-grid, .workspace .inbox-list > input { background: var(--surface); }
+.workspace .inbox-list > input { background: var(--surface); }
 .workspace .thread .message-main { background: var(--glass-received); border-color: var(--message-priority-border, var(--border)); }
 .workspace[data-theme] .thread .sent-message .message-main { background: var(--glass-sent); border-color: var(--message-priority-border, var(--border)); }
 .workspace .chat-row { background: var(--surface); }
@@ -113,7 +113,7 @@
 .workspace .primary:hover { background: var(--glass-action-hover); border-color: var(--glass-action-hover); }
 
 .workspace .profile-menu, .workspace .menu-items, .workspace .mention-options,
-.workspace .mobile-links, .workspace .mobile-panel, .workspace .tools-open.composer-controls,
+.workspace .mobile-links, .workspace .mobile-panel,
 .workspace .composer-controls .emoji-picker > div, .workspace dialog,
 body:has(.workspace[data-theme]) > .floating-message-menu {
   background: var(--glass-popup);
@@ -140,7 +140,7 @@ body:has(.workspace[data-theme]) > .floating-message-menu {
   .workspace, body:has(.workspace) > .floating-message-menu { --glass-popup: #f5fcf7df; }
   .workspace[data-theme="dark"], body:has(.workspace[data-theme="dark"]) > .floating-message-menu { --glass-popup: #253d34e8; }
   .workspace .topbar, .workspace .profile-menu, .workspace .menu-items, .workspace .mention-options,
-  .workspace .mobile-links, .workspace .mobile-panel, .workspace .tools-open.composer-controls,
+  .workspace .mobile-links, .workspace .mobile-panel,
   .workspace .composer-controls .emoji-picker > div, .workspace dialog,
   body:has(.workspace) > .floating-message-menu {
     -webkit-backdrop-filter: blur(12px);

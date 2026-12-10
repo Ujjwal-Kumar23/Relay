@@ -109,7 +109,6 @@ test('capture Relay portfolio screenshots with an isolated fictional workspace',
   await phone.getByRole('button', { name: 'Audio call', exact: true }).waitFor()
   await capturePhone('chat-mobile-conversation')
   await phone.keyboard.press('Escape')
-  await phone.getByLabel('Composer tools').click()
   await phone.getByRole('button', { name: 'Bold', exact: true }).waitFor()
   await capturePhone('chat-mobile-composer')
 })

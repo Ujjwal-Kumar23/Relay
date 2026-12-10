@@ -292,15 +292,20 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await jordan.locator('.mobile-thread-menu').getByLabel('Conversation options').click()
   await jordan.getByRole('button', { name: 'Conversation information' }).click()
   await jordan.getByRole('button', { name: 'Close information' }).click()
-  await jordan.getByLabel('Composer tools').click()
   await jordan.getByRole('button', { name: 'Bold', exact: true }).waitFor()
-  await jordan.getByLabel('Upload images', { exact: true }).waitFor({ state: 'attached' })
-  await jordan.getByLabel('Composer tools').click()
+  await jordan.getByLabel('Attachments', { exact: true }).click()
+  await jordan.getByLabel('Upload images', { exact: true }).waitFor()
+  await jordan.keyboard.press('Escape')
   for (const width of [320, 360, 375, 390, 414, 480]) {
     await jordan.setViewportSize({ width, height: 844 })
     equal(await jordan.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, width + 'px chat fits')
     equal(await jordan.locator('.rail').isVisible(), false)
-    equal(await jordan.getByLabel('Composer tools').isVisible(), true)
+    equal(await jordan.getByRole('group', { name: 'Composer tools' }).isVisible(), true)
+    const [bold, priority] = await Promise.all([
+      jordan.getByRole('button', { name: 'Bold', exact: true }).boundingBox(),
+      jordan.getByRole('button', { name: /^Message priority:/ }).boundingBox(),
+    ])
+    ok(Math.abs(bold.y - priority.y) < 1, width + 'px toolbar stays on one line')
   }
   await jordan.setViewportSize({ width: 390, height: 440 })
   const mobileEditor = jordan.getByLabel('Message', { exact: true })

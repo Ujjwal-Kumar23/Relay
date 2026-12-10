@@ -12,11 +12,6 @@ function PriorityIcon({ priority, size }) {
   return <Icon size={size} fill={priority === 'fyi' ? 'currentColor' : 'none'} aria-hidden="true" />
 }
 
-export function PriorityTag({ priority }) {
-  if (!icons[priority] || priority === 'normal') return null
-  return <span className="message-priority-tag" data-priority={priority}><PriorityIcon priority={priority} size={15} />{priorityLabels[priority]}</span>
-}
-
 const bubbleIcons = { ...icons, alert: Club, announcement: Flag }
 
 export function BubblePriorityTag({ priority }) {
@@ -30,13 +25,12 @@ export function BubblePriorityTag({ priority }) {
 
 function menuPlacement(button) {
   const { top, left, width } = button.getBoundingClientRect()
-  const menuWidth = Math.min(244, window.innerWidth - 16)
   return {
     theme: button.closest('[data-theme]')?.dataset.theme,
     style: {
-      left: Math.max(8, Math.min(left + (width - menuWidth) / 2, window.innerWidth - menuWidth - 8)),
+      left,
       bottom: window.innerHeight - top + 8,
-      width: menuWidth,
+      width,
       maxHeight: Math.max(0, top - 16),
     },
   }
@@ -112,7 +106,8 @@ export function PrioritySelect({ value, change, canAnnounce, disabled }) {
     <button ref={trigger} type="button" className="priority-trigger" data-priority={value}
       aria-label={'Message priority: ' + priorityLabels[value]} aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? id : undefined} title={priorityLabels[value]} disabled={disabled} onClick={toggle}>
-      <Bell size={16} aria-hidden="true" /><span>Priority</span><ChevronDown size={15} aria-hidden="true" />
+      {value === 'normal' ? <Bell size={15} aria-hidden="true" /> : <PriorityIcon priority={value} size={15} />}
+      <span>Priority</span><ChevronDown size={13} aria-hidden="true" />
     </button>
     {placement && createPortal(
       <div ref={menu} id={id} role="menu" aria-label="Message priority" className="priority-menu" style={placement.style} onKeyDown={handleMenuKey}

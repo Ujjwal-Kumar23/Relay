@@ -1,5 +1,5 @@
 import { MessageReactions } from '../components/MessageReactions.jsx'
-import { BubblePriorityTag, PrioritySelect, PriorityTag } from '../components/MessagePriority.jsx'
+import { BubblePriorityTag, PrioritySelect } from '../components/MessagePriority.jsx'
 import { GroupDetails, MessageReceipts, Panel } from '../components/ConversationDetails.jsx'
 import { MessageActions } from '../components/MessageActions.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
@@ -161,13 +161,11 @@ function Thread({ id, current, user, refresh }) {
   const group = current?.kind === 'group'
   const viewMembers = group ? () => setInformation(true) : undefined
   const clear = () => navigate('/')
-  const [composerTools, showComposerTools] = useState(false)
   const tools = useRef(null)
   const [forwarding, setForwarding] = useState(null)
   const destinations = useLoad(forwarding ? '/conversations' : null)
   const addFiles = (items) => setFiles((selected) => [...selected, ...items].slice(0, 5))
   function insert(prefix, suffix = '') {
-    showComposerTools(false)
     const start = editor.current.selectionStart
     const end = editor.current.selectionEnd
     const value = (body.slice(0, start) + prefix + body.slice(start, end) + suffix + body.slice(end)).slice(0, 4000)
@@ -263,15 +261,17 @@ function Thread({ id, current, user, refresh }) {
   const readAt = current?.reads?.[user.id]
   const conversationReady = Boolean(current)
   useEffect(() => {
-    if (!composerTools) return
     const dismiss = (event) => {
-      if (!tools.current?.contains(event.target) && !event.target.closest?.('.priority-menu')) showComposerTools(false)
+      for (const popup of tools.current?.querySelectorAll('details[open]') || []) {
+        if (!popup.contains(event.target)) popup.open = false
+      }
     }
     const escape = (event) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        showComposerTools(false)
-        tools.current?.querySelector('button')?.focus()
-      }
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const popup = tools.current?.querySelector('details[open]')
+      if (!popup) return
+      popup.open = false
+      popup.querySelector('summary').focus()
     }
     document.addEventListener('pointerdown', dismiss)
     window.addEventListener('keydown', escape)
@@ -279,7 +279,7 @@ function Thread({ id, current, user, refresh }) {
       document.removeEventListener('pointerdown', dismiss)
       window.removeEventListener('keydown', escape)
     }
-  }, [composerTools])
+  }, [])
 
   useEffect(() => {
     const input = editor.current
@@ -552,10 +552,8 @@ function Thread({ id, current, user, refresh }) {
       </div>}
       {(reply || edit) && <div className="line split"><span>{edit ? 'Editing message' : 'Replying to ' + (reply.author?.name || 'a message')}</span>
         <button type="button" onClick={() => { setReply(null); if (edit) mentions.load(''); setEdit(null) }}>Cancel</button></div>}
-      <div className="composer-grid" ref={tools}>
-      <div className="line composer-row">
-        <button type="button" className="composer-toggle" aria-label="Composer tools" aria-controls="composer-tools" aria-expanded={composerTools}
-          onClick={() => showComposerTools(!composerTools)}><Plus size={21} /></button>
+      <div className="composer-grid">
+      <div className="composer-row">
         <div className="composer-editor">
           {mentions.matches.length > 0 && <div id="mention-options" className="mention-options" role="listbox" aria-label="People in this conversation">
             {mentions.matches.map((member, index) => <div id={'mention-option-' + index} role="option" aria-selected={index === mentions.active}
@@ -571,34 +569,39 @@ function Thread({ id, current, user, refresh }) {
                 event.preventDefault()
                 event.currentTarget.form.requestSubmit()
               }
-            }} rows={2} value={body} maxLength={4000} placeholder="Write a message" onChange={(event) => {
+            }} rows={1} value={body} maxLength={4000} placeholder="Write a message..." onChange={(event) => {
               mentions.change(event.target.value, event.target.selectionStart, !event.nativeEvent.isComposing)
               sendTyping(event.target.value)
             }} />
         </div>
-        <button className="primary composer-send" aria-label={edit ? 'Save message' : 'Send message'} disabled={sending || (!body.trim() && (!files.length || Boolean(edit)))}><Send size={19} /></button>
+        <button className="composer-send" aria-label={edit ? 'Save message' : 'Send message'} disabled={sending || (!body.trim() && (!files.length || Boolean(edit)))}><Send size={16} /></button>
       </div>
-      <div id="composer-tools" className={'line composer-controls' + (composerTools ? ' tools-open' : '')}>
+      <div className="composer-controls" role="group" aria-label="Composer tools" ref={tools}>
         <button type="button" title="Bold" aria-label="Bold" onClick={() => insert('**', '**')}><Bold size={16} /></button>
         <button type="button" title="Italic" aria-label="Italic" onClick={() => insert('_', '_')}><Italic size={16} /></button>
         <button type="button" title="Code" aria-label="Code" onClick={() => insert(String.fromCharCode(96), String.fromCharCode(96))}><Code size={16} /></button>
         <details className="emoji-picker"><summary title="Insert emoji" aria-label="Insert emoji"><Smile size={17} /></summary><div className="line">{reactions.map((emoji) =>
           <button key={emoji} type="button" aria-label={'Insert ' + emoji} onClick={(event) => { event.currentTarget.closest('details').open = false; insert(emoji) }}>{emoji}</button>)}</div></details>
         {!edit && <VoiceButton onFile={(file) => addFiles([file])} disabled={sending || files.length >= 5} />}
-        {!edit && <label className="attachment-control" title="Attach files"><Paperclip size={17} /><input className="attach-input" type="file" multiple
-          aria-label="Attach files" disabled={sending || files.length >= 5}
-          accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.docx,.xlsx,.pptx" onChange={(event) => {
-            addFiles([...event.target.files])
-            event.target.value = ''
-            showComposerTools(false)
-          }} /></label>}
-        {!edit && <label className="image-upload" title="Upload images"><ImagePlus size={17} /><span>Upload images</span>
-          <input type="file" multiple accept="image/*" aria-label="Upload images" disabled={sending || files.length >= 5}
-            onChange={(event) => { addFiles([...event.target.files]); event.target.value = ''; showComposerTools(false) }} />
-        </label>}
+        {!edit && <details className="attachment-picker">
+          <summary title="Attachments" aria-label="Attachments"><Paperclip size={17} /></summary>
+          <div>
+            {[
+              ['Attach files', Paperclip, 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.docx,.xlsx,.pptx'],
+              ['Upload images', ImagePlus, 'image/*'],
+            ].map(([label, Icon, accept]) => <label key={label} className="attachment-control">
+              <Icon size={16} />{label}
+              <input type="file" multiple accept={accept} aria-label={label} disabled={sending || files.length >= 5}
+                onChange={(event) => {
+                  addFiles([...event.target.files])
+                  event.target.value = ''
+                  event.currentTarget.closest('details').open = false
+                }} />
+            </label>)}
+          </div>
+        </details>}
         {!edit && <PrioritySelect value={priority} change={setPriority} canAnnounce={current?.canAnnounce === true} disabled={sending} />}
       </div>
-      {!edit && priority !== 'normal' && <div className="mobile-priority"><PriorityTag priority={priority} /></div>}
       </div>
       {!edit && files.length > 0 && <ul className="attachment-previews line">{files.map((file, index) =>
         <li className="line" key={index}><Paperclip size={14} /><span>{file.name}</span>
