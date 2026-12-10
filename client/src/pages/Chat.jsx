@@ -490,6 +490,13 @@ function Thread({ id, current, user, refresh }) {
         const own = message.author?._id === user.id
         const showAuthor = !own && current?.kind !== 'direct'
         const receipts = (current?.receiptMarks || []).filter((date) => date >= message.createdAt).length
+        const body = message.deletedAt ? 'Message deleted' : message.body
+        const delivery = <span className="message-delivery">
+          <time dateTime={message.createdAt} title={time(message.createdAt)}>{new Date(message.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>
+          {own && !message.deletedAt && (receipts && current?.kind !== 'direct'
+            ? <button className="receipt-control message-seen" type="button" onClick={() => setReceipt(message._id)}>Seen by {receipts}</button>
+            : <span className={receipts ? 'message-seen' : undefined}>{receipts ? 'Seen' : 'Sent'}</span>)}
+        </span>
         return <div key={message._id}>
           {dayChanged && <div className="thread-divider">{dateLabel(message.createdAt)}</div>}
           {message._id === firstUnread && <div className="thread-divider unread-divider">Unread messages</div>}
@@ -500,8 +507,9 @@ function Thread({ id, current, user, refresh }) {
             <div className="line message-meta">{showAuthor && !grouped && <strong>{message.author?.name || 'Former member'}</strong>}
               {message.editedAt && <span>Edited</span>}{message.pinned && <span>Pinned</span>}{message.forwarded && <span>Forwarded</span>}</div>
             {message.replyTo && <blockquote>{original?.body ? <RichMessage text={original.body.slice(0, 120)} members={current?.members} /> : 'Earlier message'}</blockquote>}
-            <p className={message.deletedAt ? 'muted' : ''}>{message.deletedAt ? 'Message deleted' : <RichMessage text={message.body} members={current?.members} />}</p>
+            {body && <p className={message.deletedAt ? 'muted' : ''}><span><RichMessage text={body} members={current?.members} /></span>{delivery}</p>}
             {!message.deletedAt && message.attachments.map((file) => file && <FileItem key={file._id} file={file} />)}
+            {!body && <p className="message-delivery-only">{delivery}</p>}
             {!message.deletedAt && <>
               <MessageActions emojis={reactions} react={(emoji) => modify(message, { emoji })} actions={[
                 ['Reply', Reply, () => { setEdit(null); setReply(message); editor.current.focus() }],
@@ -516,12 +524,6 @@ function Thread({ id, current, user, refresh }) {
                 }],
               ]} />
             </>}
-            <footer className="message-footer">
-              <time dateTime={message.createdAt} title={time(message.createdAt)}>{new Date(message.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>
-              {own && !message.deletedAt && (receipts && current?.kind !== 'direct'
-                ? <button className="receipt-control" type="button" onClick={() => setReceipt(message._id)}>Seen by {receipts}</button>
-                : <span>{receipts ? 'Seen' : 'Sent'}</span>)}
-            </footer>
             {!message.deletedAt && <MessageReactions emojis={reactions} reactions={message.reactions}
               members={current?.members} user={user.id} react={(emoji) => modify(message, { emoji })} />}
           </div>

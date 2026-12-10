@@ -74,8 +74,29 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
     const sent = desktop.locator('.sent-message').filter({ hasText: 'Sample ' + priority })
     for (const row of [sent, received]) {
       const tag = row.locator('.message-priority-tag')
+      const layout = await row.locator('.message-main > p').evaluate((paragraph) => {
+        const delivery = paragraph.querySelector('.message-delivery')
+        const text = document.createRange()
+        text.selectNode(paragraph.firstChild)
+        const lastWord = text.getBoundingClientRect()
+        const timestamp = delivery.querySelector('time').getBoundingClientRect()
+        const receipt = delivery.lastElementChild
+        const bubble = getComputedStyle(paragraph.parentElement)
+        return {
+          textGap: timestamp.left - lastWord.right,
+          receiptGap: receipt === delivery.firstElementChild ? null : receipt.getBoundingClientRect().left - timestamp.right,
+          fontSize: getComputedStyle(delivery).fontSize,
+          priorityBorder: bubble.borderTopColor.startsWith('color(srgb'),
+          tagBackground: paragraph.parentElement.querySelector('.message-priority-tag')?.computedStyleMap().get('background-color').toString(),
+        }
+      })
+      equal(layout.textGap, 4)
+      equal(layout.receiptGap, row === sent ? 6 : null)
+      equal(layout.fontSize, '11px')
+      equal(layout.priorityBorder, priority !== 'Normal')
       if (priority === 'Normal') equal(await tag.count(), 0)
       else {
+        ok(layout.tagBackground.startsWith('rgb('), 'Priority capsule background is opaque')
         equal(await tag.innerText(), priority)
         const [tagBox, bubbleBox, bodyBox] = await Promise.all([
           tag.boundingBox(), row.locator('.message-main').boundingBox(), row.locator('.message-main > p').boundingBox(),
@@ -86,6 +107,17 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
     }
     equal(await selector.getAttribute('aria-label'), 'Message priority: Normal')
   }
+  const longMessage = 'Long message '.repeat(18) + 'ends here.'
+  await input.fill(longMessage)
+  await send.click()
+  const wrapped = phone.locator('.received-message').filter({ hasText: longMessage }).locator('.message-main > p')
+  await wrapped.waitFor()
+  ok(await wrapped.evaluate((paragraph) => {
+    const bounds = paragraph.getBoundingClientRect()
+    const delivery = paragraph.querySelector('.message-delivery').getBoundingClientRect()
+    return bounds.height > 2 * parseFloat(getComputedStyle(paragraph).fontSize) &&
+      delivery.left >= bounds.left && delivery.right <= bounds.right + 0.5
+  }))
   await input.fill('@')
   await desktop.getByRole('option', { name: '@all', exact: true }).click()
   await input.press('End')

@@ -96,8 +96,8 @@
 .workspace .thread, .workspace .thread-welcome { background: var(--glass-bar); }
 .workspace .thread-header, .workspace .composer { background: transparent; }
 .workspace .composer-grid, .workspace .inbox-list > input { background: var(--surface); }
-.workspace .thread .message-main { background: var(--glass-received); border-color: var(--border); }
-.workspace[data-theme] .thread .sent-message .message-main { background: var(--glass-sent); border-color: var(--border); }
+.workspace .thread .message-main { background: var(--glass-received); border-color: var(--message-priority-border, var(--border)); }
+.workspace[data-theme] .thread .sent-message .message-main { background: var(--glass-sent); border-color: var(--message-priority-border, var(--border)); }
 .workspace .chat-row { background: var(--surface); }
 .workspace .chat-row > a { background: transparent; }
 .workspace .chat-row:has([aria-current]) { background: var(--glass-selection); }
