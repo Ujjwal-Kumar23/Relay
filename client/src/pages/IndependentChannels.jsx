@@ -1,3 +1,4 @@
+import { MenuDetails } from '../components/MenuDetails.jsx'
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
@@ -63,14 +64,14 @@ export function IndependentChannels() {
         </div>
         {channel.description && <p className="muted">{channel.description}</p>}
       </div>
-      <details className="chat-menu team-menu">
+      <MenuDetails className="chat-menu team-menu">
         <summary aria-label={'Options for channel ' + channel.title}><Ellipsis size={20} /></summary>
         <div className="menu-items">{(channel.role === 'owner' ? ['members', 'add', 'edit', 'delete'] : ['members', 'leave']).map((mode) =>
           <button key={mode} type="button" className={mode === 'delete' ? 'danger' : undefined} onClick={(event) => {
             event.currentTarget.closest('details').open = false
             show(mode, channel._id)
           }}>{labels[mode]}</button>)}</div>
-      </details>
+      </MenuDetails>
     </li>)}</ul>
     {dialog && (dialog.mode === 'create' || selected) && <ChannelDialog key={dialog.mode + (dialog.id || '')}
       mode={dialog.mode} channel={selected} user={user} close={close} reload={list.reload} show={show} />}
@@ -117,7 +118,7 @@ function ChannelDialog({ mode, channel, user, close, reload, show }) {
   }
 
   const issue = error && <p className="error" role="alert">{error}</p>
-  return <Panel title={labels[mode]} close={close} dismissible={!busy} closeLabel={'Close ' + labels[mode].toLowerCase()}>
+  return <Panel title={labels[mode]} close={close} dismissible={!busy} dismissOnBackdrop={mode !== 'delete' && mode !== 'leave'} closeLabel={'Close ' + labels[mode].toLowerCase()}>
     {(mode === 'create' || mode === 'edit') && <form className="stack" onSubmit={save}>
       <label>Channel name<input name="title" required maxLength={100} defaultValue={channel?.title} /></label>
       <label>Description (optional)<textarea name="description" maxLength={500} defaultValue={channel?.description} /></label>

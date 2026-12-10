@@ -4,6 +4,87 @@ import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { fixture } from '../test-support/fixture.js'
 
+test('menus dismiss consistently across desktop and touch in both themes', { timeout: 100_000 }, async (context) => {
+  const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
+  const { base, call } = await fixture(context, { frontend })
+  async function register(name) {
+    const response = await call('/auth/register', { method: 'POST',
+      body: { name, email: name.toLowerCase() + '@menus.example', password: 'relay-menu-browser-password' } })
+    equal(response.status, 201)
+    return response.json()
+  }
+  const [owner, member] = await Promise.all([register('Alex'), register('Jordan')])
+  const room = await call('/conversations', { token: owner.token, method: 'POST',
+    body: { members: [member.user.id] } }).then((response) => response.json())
+  equal((await call('/conversations/' + room._id + '/messages', { token: owner.token, method: 'POST',
+    body: { body: 'Menu test message' } })).status, 201)
+  const browser = await chromium.launch(process.env.RELAY_TEST_BROWSER
+    ? { executablePath: process.env.RELAY_TEST_BROWSER } : { channel: 'msedge' })
+  context.after(() => browser.close())
+  for (const theme of ['light', 'dark']) {
+    await call('/auth/me', { token: owner.token, method: 'PATCH', body: { theme, onboarded: true } })
+    for (const width of [1440, 390]) {
+      const mobile = width < 700
+      const page = await browser.newPage({ viewport: { width, height: 900 }, isMobile: mobile, hasTouch: mobile })
+      await page.addInitScript((token) => sessionStorage.setItem('relay.session', token), owner.token)
+      await page.goto(base + '/chat/' + room._id)
+      await page.locator('#startup-splash').waitFor({ state: 'detached' })
+      await page.locator('.workspace[data-theme="' + theme + '"]').waitFor()
+      const press = (locator) => mobile ? locator.tap() : locator.click()
+      const profile = page.getByLabel('Account menu')
+      const profilePanel = page.locator('.profile-menu')
+      const conversation = page.locator(mobile ? '.mobile-thread-menu' : '.desktop-thread-actions').getByLabel('Conversation options')
+      const pin = page.getByRole('button', { name: 'Pin chat', exact: true })
+      const priority = page.getByRole('button', { name: /^Message priority:/ })
+      const priorityPanel = page.getByRole('menu', { name: 'Message priority' })
+      await press(profile)
+      await press(profilePanel.locator('strong'))
+      await profilePanel.waitFor()
+      const editor = page.getByRole('textbox', { name: 'Message', exact: true })
+      await press(editor)
+      await profilePanel.waitFor({ state: 'hidden' })
+      await press(conversation)
+      await pin.waitFor()
+      await press(page.getByRole('heading', { name: 'Jordan', exact: true }))
+      await pin.waitFor({ state: 'hidden' })
+      await press(profile)
+      if (mobile) await press(priority)
+      else await priority.press('Enter')
+      await priorityPanel.waitFor()
+      await profilePanel.waitFor({ state: 'hidden' })
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Escape')
+      await priorityPanel.waitFor({ state: 'hidden' })
+      equal(await priority.evaluate((button) => button === document.activeElement), true)
+      await press(priority)
+      await press(page.getByRole('menuitemradio', { name: 'FYI', exact: true }))
+      await priorityPanel.waitFor({ state: 'hidden' })
+      equal(await priority.getAttribute('aria-label'), 'Message priority: FYI')
+      const emoji = page.getByLabel('Insert emoji', { exact: true })
+      const emojiPanel = page.locator('.emoji-picker > div')
+      await press(emoji)
+      await press(page.getByLabel('Attachments', { exact: true }))
+      await emojiPanel.waitFor({ state: 'hidden' })
+      await page.getByLabel('Upload images', { exact: true }).waitFor()
+      await press(editor)
+      await page.getByLabel('Upload images', { exact: true }).waitFor({ state: 'hidden' })
+      const row = page.locator('article.message').filter({ hasText: 'Menu test message' })
+      if (!mobile) await row.hover()
+      await press(row.getByRole('button', { name: 'Message actions', exact: true }))
+      const actions = page.getByRole('group', { name: 'Message actions', exact: true })
+      await actions.waitFor()
+      await press(row.getByRole('button', { name: 'Choose reaction', exact: true }))
+      await actions.waitFor({ state: 'hidden' })
+      const reactionPanel = page.getByRole('group', { name: 'Reactions', exact: true })
+      await reactionPanel.waitFor()
+      await press(page.getByRole('heading', { name: 'Jordan', exact: true }))
+      await reactionPanel.waitFor({ state: 'hidden' })
+      equal(await row.count(), 1)
+      await page.close()
+    }
+  }
+})
+
 test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 }, async (context) => {
   const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
   const { base, call } = await fixture(context, { frontend })

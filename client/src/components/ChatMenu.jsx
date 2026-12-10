@@ -1,12 +1,13 @@
+import { MenuDetails } from './MenuDetails.jsx'
 import { Bell, BellOff, Archive, Ellipsis, Pin, PinOff, Trash2, Users } from 'lucide-react'
 import { api } from '../services/api.js'
 import { useFeedback } from '../context/feedback.jsx'
 
 export function ChatMenu({ conversation, reload, onMembers, onClear }) {
-  return <details className="chat-menu">
+  return <MenuDetails className="chat-menu">
     <summary aria-label="Conversation options"><Ellipsis size={19} /></summary>
     <div className="menu-items"><ConversationPreferences conversation={conversation} reload={reload} onMembers={onMembers} onClear={onClear} /></div>
-  </details>
+  </MenuDetails>
 }
 
 export function ConversationPreferences({ conversation, reload, onMembers, onClear }) {

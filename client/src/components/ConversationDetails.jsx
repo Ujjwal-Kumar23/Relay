@@ -8,7 +8,7 @@ import { useEvent } from '../context/realtime.jsx'
 import { useLoad } from '../hooks/useLoad.js'
 import { api } from '../services/api.js'
 
-export function Panel({ title, close, children, closeLabel = "Close information", dismissible = true }) {
+export function Panel({ title, close, children, closeLabel = "Close information", dismissible = true, dismissOnBackdrop = true }) {
   const dialog = useRef(null)
   useEffect(() => {
     const panel = dialog.current
@@ -18,7 +18,7 @@ export function Panel({ title, close, children, closeLabel = "Close information"
   return <dialog ref={dialog} className="conversation-panel" aria-label={title} onCancel={(event) => {
     if (dismissible) close()
     else event.preventDefault()
-  }} onClick={(event) => { if (dismissible && event.target === event.currentTarget) close() }}>
+  }} onClick={(event) => { if (dismissible && dismissOnBackdrop && event.target === event.currentTarget) close() }}>
     <section className="stack">
       <header className="line split"><h2>{title}</h2><button type="button" disabled={!dismissible} aria-label={closeLabel} onClick={close}><X size={17} /></button></header>
       {children}

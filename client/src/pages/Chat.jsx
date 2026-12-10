@@ -1,5 +1,7 @@
+import { MenuDetails } from '../components/MenuDetails.jsx'
 import { MessageReactions } from '../components/MessageReactions.jsx'
 import { BubblePriorityTag, PrioritySelect } from '../components/MessagePriority.jsx'
+import { useDismissibleMenu } from '../hooks/useDismissibleMenu.js'
 import { GroupDetails, MessageReceipts, Panel } from '../components/ConversationDetails.jsx'
 import { MessageActions } from '../components/MessageActions.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
@@ -147,6 +149,8 @@ function Thread({ id, current, user, refresh }) {
   const [body, setBody] = useState('')
   const [edit, setEdit] = useState(null)
   const mentions = useMentions(body, setBody, current?.members || [], user.id, editor, Boolean(current?.canMentionAll && !edit))
+  const mentionPopup = useRef(null)
+  useDismissibleMenu({ open: mentions.matches.length > 0, trigger: editor, panel: mentionPopup, dismiss: mentions.close })
   const [atBottom, setAtBottom] = useState(true)
   const [firstUnread, setFirstUnread] = useState(null)
   const initialRead = useRef(false)
@@ -161,7 +165,6 @@ function Thread({ id, current, user, refresh }) {
   const group = current?.kind === 'group'
   const viewMembers = group ? () => setInformation(true) : undefined
   const clear = () => navigate('/')
-  const tools = useRef(null)
   const [forwarding, setForwarding] = useState(null)
   const destinations = useLoad(forwarding ? '/conversations' : null)
   const addFiles = (items) => setFiles((selected) => [...selected, ...items].slice(0, 5))
@@ -260,27 +263,6 @@ function Thread({ id, current, user, refresh }) {
 
   const readAt = current?.reads?.[user.id]
   const conversationReady = Boolean(current)
-  useEffect(() => {
-    const dismiss = (event) => {
-      for (const popup of tools.current?.querySelectorAll('details[open]') || []) {
-        if (!popup.contains(event.target)) popup.open = false
-      }
-    }
-    const escape = (event) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      const popup = tools.current?.querySelector('details[open]')
-      if (!popup) return
-      popup.open = false
-      popup.querySelector('summary').focus()
-    }
-    document.addEventListener('pointerdown', dismiss)
-    window.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      window.removeEventListener('keydown', escape)
-    }
-  }, [])
-
   useEffect(() => {
     const input = editor.current
     if (!input) return
@@ -432,7 +414,7 @@ function Thread({ id, current, user, refresh }) {
       <div className="line desktop-thread-actions">{channelCall && <Link className="channel-join" to={'/meetings/' + channelCall._id}>Join call</Link>}
       {current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={() => call(video)}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}
       <button type="button" aria-pressed={searchOpen} aria-label="Search conversation" onClick={() => setSearchOpen(!searchOpen)}><Search size={18} /></button>{current && <ChatMenu conversation={current} reload={refresh} onMembers={viewMembers} onClear={clear} />}<button type="button" aria-pressed={pinnedOnly} onClick={() => setPinnedOnly(!pinnedOnly)}>{pinnedOnly ? 'All messages' : 'Pinned'}</button></div>
-      <details className="mobile-thread-menu">
+      <MenuDetails className="mobile-thread-menu">
         <summary aria-label="Conversation options"><Ellipsis size={22} /></summary>
         <div className="mobile-panel">
           {channelCall && <button type="button" onClick={(event) => fromMenu(event, () => navigate('/meetings/' + channelCall._id))}>Join call</button>}
@@ -447,7 +429,7 @@ function Thread({ id, current, user, refresh }) {
             <ConversationPreferences conversation={current} reload={refresh} onMembers={viewMembers} onClear={clear} />
           </>}
         </div>
-      </details>
+      </MenuDetails>
     </header>
     <div className="message-list" ref={scroller} aria-label="Messages" onScroll={(event) => {
       const { scrollHeight, scrollTop, clientHeight } = event.currentTarget
@@ -555,7 +537,7 @@ function Thread({ id, current, user, refresh }) {
       <div className="composer-grid">
       <div className="composer-row">
         <div className="composer-editor">
-          {mentions.matches.length > 0 && <div id="mention-options" className="mention-options" role="listbox" aria-label="People in this conversation">
+          {mentions.matches.length > 0 && <div ref={mentionPopup} id="mention-options" className="mention-options" role="listbox" aria-label="People in this conversation">
             {mentions.matches.map((member, index) => <div id={'mention-option-' + index} role="option" aria-selected={index === mentions.active}
               key={member._id} onPointerDown={(event) => event.preventDefault()} onClick={() => mentions.select(member)}>
               {member._id === 'all' ? <strong>@all</strong> : <><Avatar user={member} />{member.name}</>}</div>)}
@@ -576,14 +558,14 @@ function Thread({ id, current, user, refresh }) {
         </div>
         <button className="composer-send" aria-label={edit ? 'Save message' : 'Send message'} disabled={sending || (!body.trim() && (!files.length || Boolean(edit)))}><Send size={16} /></button>
       </div>
-      <div className="composer-controls" role="group" aria-label="Composer tools" ref={tools}>
+      <div className="composer-controls" role="group" aria-label="Composer tools">
         <button type="button" title="Bold" aria-label="Bold" onClick={() => insert('**', '**')}><Bold size={16} /></button>
         <button type="button" title="Italic" aria-label="Italic" onClick={() => insert('_', '_')}><Italic size={16} /></button>
         <button type="button" title="Code" aria-label="Code" onClick={() => insert(String.fromCharCode(96), String.fromCharCode(96))}><Code size={16} /></button>
-        <details className="emoji-picker"><summary title="Insert emoji" aria-label="Insert emoji"><Smile size={17} /></summary><div className="line">{reactions.map((emoji) =>
-          <button key={emoji} type="button" aria-label={'Insert ' + emoji} onClick={(event) => { event.currentTarget.closest('details').open = false; insert(emoji) }}>{emoji}</button>)}</div></details>
+        <MenuDetails className="emoji-picker"><summary title="Insert emoji" aria-label="Insert emoji"><Smile size={17} /></summary><div className="line">{reactions.map((emoji) =>
+          <button key={emoji} type="button" aria-label={'Insert ' + emoji} onClick={(event) => { event.currentTarget.closest('details').open = false; insert(emoji) }}>{emoji}</button>)}</div></MenuDetails>
         {!edit && <VoiceButton onFile={(file) => addFiles([file])} disabled={sending || files.length >= 5} />}
-        {!edit && <details className="attachment-picker">
+        {!edit && <MenuDetails className="attachment-picker">
           <summary title="Attachments" aria-label="Attachments"><Paperclip size={17} /></summary>
           <div>
             {[
@@ -599,7 +581,7 @@ function Thread({ id, current, user, refresh }) {
                 }} />
             </label>)}
           </div>
-        </details>}
+        </MenuDetails>}
         {!edit && <PrioritySelect value={priority} change={setPriority} canAnnounce={current?.canAnnounce === true} disabled={sending} />}
       </div>
       </div>

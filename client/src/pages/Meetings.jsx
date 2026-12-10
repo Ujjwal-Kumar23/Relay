@@ -1,3 +1,4 @@
+import { MenuDetails } from '../components/MenuDetails.jsx'
 import { useSelector } from 'react-redux'
 import { useCallRecording } from '../hooks/useCallRecording.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -145,10 +146,10 @@ function Call({ meeting, stop }) {
       <Media stream={call.stream} label="You" muted />
       {call.peers.map((peer) => <Media key={peer.id} stream={peer.stream} label={peer.name} connection={peer.connection} />)}
     </div>
-    <details className="call-participants"><summary><Users size={17} /> Participants ({1 + call.peers.length})</summary><ul><li>You</li>{call.peers.map((peer) => <li key={peer.id} className="line">{peer.name}{host && <>
+    <MenuDetails className="call-participants"><summary><Users size={17} /> Participants ({1 + call.peers.length})</summary><ul><li>You</li>{call.peers.map((peer) => <li key={peer.id} className="line">{peer.name}{host && <>
         <button onClick={() => control({ action: 'mute', target: peer.id })}>Mute {peer.name}</button>
         <button onClick={() => control({ action: 'remove', target: peer.id })}>Remove {peer.name}</button>
-      </>}</li>)}</ul></details>
+      </>}</li>)}</ul></MenuDetails>
     <div className="line call-controls" aria-label="Meeting controls">
       <button aria-pressed={call.muted} onClick={call.toggleMute} disabled={!call.stream}>{call.muted ? <MicOff size={18} /> : <Mic size={18} />}{call.muted ? 'Unmute' : 'Mute'}</button>
       <button aria-pressed={call.camera} onClick={call.toggleCamera} disabled={!call.stream}>{call.camera ? <Video size={18} /> : <VideoOff size={18} />}{call.camera ? 'Turn camera off' : 'Turn camera on'}</button>

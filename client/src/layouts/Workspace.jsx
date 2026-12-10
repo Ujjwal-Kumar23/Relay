@@ -1,3 +1,4 @@
+import { MenuDetails } from '../components/MenuDetails.jsx'
 import { NotificationBanner } from '../components/NotificationSettings.jsx'
 import { badgeText, useUnread } from '../hooks/useUnread.js'
 import { WorkspaceError } from '../components/WorkspaceError.jsx'
@@ -37,22 +38,13 @@ export function Workspace() {
         event.preventDefault()
         search.current?.focus()
       }
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
         const menu = document.activeElement?.closest('details[open]')
         if (menu) { menu.open = false; menu.querySelector('summary')?.focus() }
       }
     }
-    const dismissMobileMenus = (event) => {
-      document.querySelectorAll('.mobile-navigation[open], .mobile-thread-menu[open]').forEach((menu) => {
-        if (!menu.contains(event.target)) menu.open = false
-      })
-    }
     window.addEventListener('keydown', handler)
-    document.addEventListener('pointerdown', dismissMobileMenus)
-    return () => {
-      window.removeEventListener('keydown', handler)
-      document.removeEventListener('pointerdown', dismissMobileMenus)
-    }
+    return () => window.removeEventListener('keydown', handler)
   }, [])
   const connection = useConnection()
   const unread = useUnread()
@@ -89,12 +81,12 @@ export function Workspace() {
   return <div className="workspace" data-theme={user.theme} data-rail-hidden={railHidden}>
     <a className="skip" href="#content">Skip to content</a>
     <header className="topbar">
-      <details className="mobile-navigation">
+      <MenuDetails className="mobile-navigation">
         <summary aria-label="Open navigation" aria-description={menuCount ? menuCount + ' unread' : undefined}>
           <Menu size={21} />{menuCount > 0 && <span className="rail-count" aria-hidden="true">{badgeText(menuCount)}</span>}
         </summary>
         {navigation(true)}
-      </details>
+      </MenuDetails>
       <div className="workspace-brand">
         <Link to="/" className="wordmark"><img className="relay-mark" src="/relay.svg" width="32" height="32" alt="" /> Relay</Link>
         <button type="button" className="rail-toggle" aria-controls="workspace-rail" aria-expanded={!railHidden}
@@ -110,15 +102,15 @@ export function Workspace() {
         <Search size={17} aria-hidden="true" />
         <input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" aria-keyshortcuts="Control+Shift+K Meta+Shift+K" aria-label="Search workspace" placeholder="Search workspace" />
       </form>
-      <details className="profile">
+      <MenuDetails className="profile">
         <summary aria-label="Account menu"><Avatar user={user} presence /><span>{user.name}</span></summary>
         <div className="profile-menu">
           <div className="line"><Avatar user={user} presence /><div><strong>{user.name}</strong><p className="muted">{user.status}</p>{user.statusMessage && <p className="muted status-message">{user.statusMessage}</p>}</div></div>
-          <Link to="/settings"><Settings size={16} /> Settings</Link>
+          <Link to="/settings" onClick={(event) => { event.currentTarget.closest('details').open = false }}><Settings size={16} /> Settings</Link>
           <button onClick={(event) => { event.currentTarget.closest('details').open = false; showOnboarding(true) }}>Workspace guide</button>
           <button onClick={logout}>Sign out</button>
         </div>
-      </details>
+      </MenuDetails>
     </header>
     <NotificationBanner user={user} />
     {navigation()}

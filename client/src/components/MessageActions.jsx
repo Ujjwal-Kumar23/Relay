@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Ellipsis, SmilePlus } from 'lucide-react'
+import { useDismissibleMenu } from '../hooks/useDismissibleMenu.js'
 
 export function MessageActions({ actions, emojis, react }) {
   const button = useRef(null)
   const popup = useRef(null)
   const [mode, setMode] = useState(null)
   const [position, setPosition] = useState({})
+  useDismissibleMenu({ open: mode, trigger: button, panel: popup, dismiss: () => setMode(null) })
   function open(next, event) {
     if (mode === next) return setMode(null)
     button.current = event.currentTarget
@@ -24,26 +26,13 @@ export function MessageActions({ actions, emojis, react }) {
         ? bounds.bottom + 4 : bounds.top - height - 4)
       setPosition({ left, top })
     }
-    const dismiss = (event) => {
-      if (!panel.contains(event.target) && !trigger.contains(event.target)) setMode(null)
-    }
-    const escape = (event) => {
-      if (event.key === 'Escape') {
-        setMode(null)
-        trigger.focus()
-      }
-    }
     place()
     panel.querySelector('button')?.focus()
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('keydown', escape)
     return () => {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', escape)
     }
   }, [mode])
   return <div className="message-tools line">

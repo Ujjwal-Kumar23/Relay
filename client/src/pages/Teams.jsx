@@ -1,3 +1,4 @@
+import { MenuDetails } from '../components/MenuDetails.jsx'
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useParams, useNavigate } from 'react-router-dom'
@@ -111,13 +112,13 @@ function TeamAvatar({ team }) {
 
 function TeamMenu({ team, role, open }) {
   const options = role === 'owner' ? ['members', 'add', 'edit', 'delete'] : ['members', 'leave']
-  return <details className="chat-menu team-menu">
+  return <MenuDetails className="chat-menu team-menu">
     <summary aria-label={'Options for ' + team.name}><Ellipsis size={21} /></summary>
     <div className="menu-items">{options.map((mode) => <button key={mode} type="button" className={mode === 'delete' ? 'danger' : undefined} onClick={(event) => {
       event.currentTarget.closest('details').open = false
       open(mode, team)
     }}>{actions[mode]}</button>)}</div>
-  </details>
+  </MenuDetails>
 }
 
 function TeamChannels({ data, reload }) {
@@ -137,7 +138,7 @@ function TeamChannels({ data, reload }) {
       <ul>{channels.map((channel) => <li className="team-channel" key={channel._id}>
         <Link className="line" to={'/chat/' + channel.conversation}>{channel.private ? <Lock size={17} /> : <Hash size={17} />}
           <span>{channel.name}</span>{channel.unread > 0 && <strong className="pill" aria-label={channel.unread + ' unread'}>{badgeText(channel.unread)}</strong>}</Link>
-        {manages && !channel.general && <details className="chat-menu team-menu">
+        {manages && !channel.general && <MenuDetails className="chat-menu team-menu">
           <summary aria-label={'Options for ' + channel.name}><Ellipsis size={18} /></summary>
           <div className="menu-items"><button type="button" onClick={(event) => {
             event.currentTarget.closest('details').open = false
@@ -147,7 +148,7 @@ function TeamChannels({ data, reload }) {
             setError('')
             setDeleting(channel)
           }}>Delete channel</button></div>
-        </details>}
+        </MenuDetails>}
       </li>)}</ul>
       {manages && <button className="new-channel" type="button" onClick={() => setChannelEditor(channelEditor ? null : {})}>
         {channelEditor ? 'Close editor' : <><Plus size={17} />New channel</>}</button>}
@@ -158,7 +159,7 @@ function TeamChannels({ data, reload }) {
         setChannelEditor(null)
         reload()
       }} />}
-      {deleting && <Panel title="Delete channel" close={() => setDeleting(null)} dismissible={!busy}>
+      {deleting && <Panel title="Delete channel" close={() => setDeleting(null)} dismissible={!busy} dismissOnBackdrop={false}>
         <p>Delete <strong>{deleting.name}</strong> and its messages and files for everyone in the channel?</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="line"><button type="button" disabled={busy} onClick={() => setDeleting(null)}>Cancel</button>
@@ -227,7 +228,7 @@ function TeamDialog({ team, mode, user, open, close, reload, navigate, active })
   const errorMessage = error && <p className="error" role="alert">{error}</p>
   const confirm = mode === 'delete' || mode === 'leave'
 
-  return <Panel title={title} close={close} dismissible={!busy} closeLabel={'Close ' + title.toLowerCase()}>
+  return <Panel title={title} close={close} dismissible={!busy} dismissOnBackdrop={mode !== 'delete' && mode !== 'leave'} closeLabel={'Close ' + title.toLowerCase()}>
     {mode === 'members' && <>
       <LoadState result={details} />
       {roster && <><div className="line split"><strong>{memberLabel(details.data.team)}</strong>

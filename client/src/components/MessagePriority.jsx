@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bell, Check, ChevronDown, ClipboardList, Club, Flag, Megaphone, MessageCircle, Star, TriangleAlert, Zap } from 'lucide-react'
+import { useDismissibleMenu } from '../hooks/useDismissibleMenu.js'
 
 const icons = { normal: MessageCircle, fyi: Star, urgent: Zap, important: Star, alert: Bell, warning: TriangleAlert, announcement: Megaphone, 'action-needed': ClipboardList }
 export const priorityLabels = {
@@ -43,6 +44,7 @@ export function PrioritySelect({ value, change, canAnnounce, disabled }) {
   const menu = useRef(null)
   const id = useId()
   const open = expanded && !disabled
+  useDismissibleMenu({ open, trigger, panel: menu, dismiss: () => setExpanded(false), dismissOnFocusOutside: true })
   const options = ['fyi', 'normal', 'urgent', 'important', 'alert', 'warning', ...(canAnnounce ? ['announcement', 'action-needed'] : [])]
 
   function toggle() {
@@ -56,32 +58,16 @@ export function PrioritySelect({ value, change, canAnnounce, disabled }) {
     const popup = menu.current
     const selected = popup.querySelector('[aria-checked="true"]') || popup.firstElementChild
     const focusFrame = requestAnimationFrame(() => selected.focus({ preventScroll: true }))
-    function dismiss(event) {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      setExpanded(false)
-      trigger.current?.focus({ preventScroll: true })
-    }
-    function closeOutside(event) {
-      if (!popup.contains(event.target) && !trigger.current?.contains(event.target)) setExpanded(false)
-    }
     function closeOnResize() {
       setExpanded(false)
     }
     function closeOnScroll(event) {
       if (!popup.contains(event.target)) setPlacement(menuPlacement(trigger.current))
     }
-    document.addEventListener('keydown', dismiss, true)
-    document.addEventListener('pointerdown', closeOutside)
-    document.addEventListener('focusin', closeOutside)
     window.addEventListener('resize', closeOnResize)
     window.addEventListener('scroll', closeOnScroll, true)
     return () => {
       cancelAnimationFrame(focusFrame)
-      document.removeEventListener('keydown', dismiss, true)
-      document.removeEventListener('pointerdown', closeOutside)
-      document.removeEventListener('focusin', closeOutside)
       window.removeEventListener('resize', closeOnResize)
       window.removeEventListener('scroll', closeOnScroll, true)
     }
