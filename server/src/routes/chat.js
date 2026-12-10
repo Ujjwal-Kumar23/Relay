@@ -273,13 +273,16 @@ export function chatRoutes(events) {
     if (!includes(audience, req.user.id)) throw new HttpError(403, 'You no longer belong to this conversation')
     const mentions = validateMentions(input.body, audience)
     const priority = input.announcement ? 'announcement' : input.priority || 'normal'
-    if (mentions.all || priority === 'announcement') {
+    if (mentions.all || priority === 'announcement' || priority === 'action-needed') {
       const conversation = req.conversation
       const channel = conversation.kind === 'channel' && await Channel.findOne({ _id: conversation.channel, deletedAt: null }).select('team')
       const team = channel && await Team.findOne({ _id: channel.team, deletedAt: null }).select('members owner')
       const { canMentionAll, canAnnounce } = broadcastPermissions(conversation, req.user.id, team)
       if (priority === 'announcement' && !canAnnounce) {
         throw new HttpError(403, 'Only group, team, or channel owners can post announcements in their conversations')
+      }
+      if (priority === 'action-needed' && !canAnnounce) {
+        throw new HttpError(403, 'Only group, team, or channel owners can post Action Needed messages in their conversations')
       }
       if (mentions.all) {
         if (!canMentionAll) throw new HttpError(403, 'You do not have permission to mention everyone in this conversation')

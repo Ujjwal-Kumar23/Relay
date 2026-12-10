@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Bell, Check, ChevronDown, Megaphone, MessageCircle, Star, TriangleAlert, Zap } from 'lucide-react'
+import { Bell, Check, ChevronDown, ClipboardList, Club, Flag, Megaphone, MessageCircle, Star, TriangleAlert, Zap } from 'lucide-react'
 
-const icons = { normal: MessageCircle, fyi: Star, urgent: Zap, important: Star, alert: Bell, warning: TriangleAlert, announcement: Megaphone }
+const icons = { normal: MessageCircle, fyi: Star, urgent: Zap, important: Star, alert: Bell, warning: TriangleAlert, announcement: Megaphone, 'action-needed': ClipboardList }
 export const priorityLabels = {
-  normal: 'Normal', fyi: 'FYI', urgent: 'Urgent', important: 'Important', alert: 'Alert', warning: 'Warning', announcement: 'Announcement',
+  normal: 'Normal', fyi: 'FYI', urgent: 'Urgent', important: 'Important', alert: 'Alert', warning: 'Warning', announcement: 'Announcement', 'action-needed': 'Action Needed',
 }
 
 function PriorityIcon({ priority, size }) {
@@ -15,6 +15,17 @@ function PriorityIcon({ priority, size }) {
 export function PriorityTag({ priority }) {
   if (!icons[priority] || priority === 'normal') return null
   return <span className="message-priority-tag" data-priority={priority}><PriorityIcon priority={priority} size={15} />{priorityLabels[priority]}</span>
+}
+
+const bubbleIcons = { ...icons, alert: Club, announcement: Flag }
+
+export function BubblePriorityTag({ priority }) {
+  if (priority === 'normal' || !Object.hasOwn(bubbleIcons, priority)) return null
+  const Icon = bubbleIcons[priority]
+  return <span className="message-priority-tag" data-priority={priority}>
+    <Icon size={15} fill={priority === 'fyi' || priority === 'announcement' ? 'currentColor' : 'none'} aria-hidden="true" />
+    <span>{priorityLabels[priority]}</span>
+  </span>
 }
 
 function menuPlacement(button) {
@@ -38,7 +49,7 @@ export function PrioritySelect({ value, change, canAnnounce, disabled }) {
   const menu = useRef(null)
   const id = useId()
   const open = expanded && !disabled
-  const options = ['fyi', 'normal', 'urgent', 'important', 'alert', 'warning', ...(canAnnounce ? ['announcement'] : [])]
+  const options = ['fyi', 'normal', 'urgent', 'important', 'alert', 'warning', ...(canAnnounce ? ['announcement', 'action-needed'] : [])]
 
   function toggle() {
     if (open) return setExpanded(false)

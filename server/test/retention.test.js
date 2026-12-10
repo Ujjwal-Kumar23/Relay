@@ -87,7 +87,7 @@ test('retention hides expired content, reports impact and removes only eligible 
   context.after(stop)
   await reconcile
   // Let startup cleanup finish before checking the remaining metadata.
-  for (let attempt = 0; attempt < 40 && await Attachment.exists({ _id: cloud.id }); attempt++) {
+  for (let attempt = 0; attempt < 40 && (await Conversation.findById(conversation.id)).reads.has(a.user.id); attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
   equal(await Attachment.countDocuments({ _id: { $in: [local.id, cloud.id] } }), 0)

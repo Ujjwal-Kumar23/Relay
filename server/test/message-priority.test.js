@@ -49,6 +49,7 @@ test('Message priorities and @all use authorized audiences and one alert per rec
     else ok(latest.text.toLowerCase().startsWith(priority))
   }
   equal((await owner.send(direct._id, { body: 'Forbidden', priority: 'announcement' })).status, 403)
+  equal((await owner.send(direct._id, { body: 'Forbidden', priority: 'action-needed' })).status, 403)
   equal((await member.send(direct._id, { body: 'Forbidden', announcement: true })).status, 403)
   equal((await owner.request('/conversations/' + direct._id).then((response) => response.json())).canAnnounce, false)
   equal((await owner.send(direct._id, { body: 'Invalid', priority: 'critical' })).status, 400)
@@ -69,6 +70,8 @@ test('Message priorities and @all use authorized audiences and one alert per rec
     equal(info.canAnnounce, true)
     equal((await member.request('/conversations/' + room).then((response) => response.json())).canAnnounce, false)
     equal((await member.send(room, { body: 'Forbidden', priority: 'announcement' })).status, 403)
+    equal((await member.send(room, { body: 'Forbidden', priority: 'action-needed' })).status, 403)
+    equal((await outsider.send(room, { body: 'Forbidden', priority: 'action-needed' })).status, 404)
     equal((await member.send(room, { body: 'Forbidden', announcement: true })).status, 403)
     const fyi = await member.send(room, { body: 'FYI for everyone', priority: 'fyi' })
     equal(fyi.status, 201)
@@ -76,8 +79,12 @@ test('Message priorities and @all use authorized audiences and one alert per rec
     const announcement = await owner.send(room, { body: 'Owner announcement', priority: 'announcement' })
     equal(announcement.status, 201)
     const announcementId = (await announcement.json())._id
+    const action = await owner.send(room, { body: 'Owner action request', priority: 'action-needed' })
+    equal(action.status, 201)
+    const actionId = (await action.json())._id
     const { messages } = await member.request('/conversations/' + room + '/messages').then((response) => response.json())
     equal(messages.find((message) => message._id === announcementId).priority, 'announcement')
+    equal(messages.find((message) => message._id === actionId).priority, 'action-needed')
     equal((await member.send(room, { body: '@{all}' })).status, 403)
     equal((await outsider.send(room, { body: '@{all}' })).status, 404)
     const before = await Notification.countDocuments({ user: member.id, target: '/chat/' + room })
@@ -100,8 +107,10 @@ test('Message priorities and @all use authorized audiences and one alert per rec
   }
   equal((await owner.request(teamPath + '/members/' + member.id, 'PUT', { role: 'admin' })).status, 204)
   equal((await member.send(general.conversation, { body: 'Admin is not the owner', priority: 'announcement' })).status, 403)
+  equal((await member.send(general.conversation, { body: 'Admin is not the owner', priority: 'action-needed' })).status, 403)
   equal((await owner.request('/conversations/' + group._id + '/members', 'PATCH', { action: 'promote', member: member.id })).status, 204)
   equal((await member.send(group._id, { body: 'Admin is not the owner', priority: 'announcement' })).status, 403)
+  equal((await member.send(group._id, { body: 'Admin is not the owner', priority: 'action-needed' })).status, 403)
   const normal = await owner.send(group._id, { body: 'Normal message' }).then((response) => response.json())
   equal(normal.priority, 'normal')
   equal((await owner.request('/conversations/' + group._id + '/messages/' + normal._id, 'PATCH', { body: '@{all} edit' })).status, 403)

@@ -37,6 +37,13 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
   await priorityButton(desktop).click()
   await priorityOption(desktop, 'Normal').waitFor()
   equal(await priorityOption(desktop, 'Announcement').count(), 0)
+  equal(await priorityOption(desktop, 'Action Needed').count(), 0)
+  for (const [token, conversation] of [[owner.token, direct], [member.token, group]]) {
+    const denied = await call('/conversations/' + conversation._id + '/messages', {
+      token, method: 'POST', body: { body: 'Unauthorized action', priority: 'action-needed' },
+    })
+    equal(denied.status, 403)
+  }
   const menu = desktop.getByRole('menu', { name: 'Message priority' })
   const [menuBox, buttonBox] = await Promise.all([menu.boundingBox(), priorityButton(desktop).boundingBox()])
   ok(menuBox.y + menuBox.height <= buttonBox.y)
@@ -57,15 +64,26 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
   const selector = priorityButton(desktop)
   const send = desktop.getByRole('button', { name: 'Send message' })
   await desktop.locator('.thread-header').getByRole('heading', { name: 'Project group' }).waitFor()
-  for (const priority of ['Normal', 'FYI', 'Urgent', 'Important', 'Alert', 'Warning', 'Announcement']) {
+  for (const priority of ['Normal', 'FYI', 'Urgent', 'Important', 'Alert', 'Warning', 'Announcement', 'Action Needed']) {
     await selector.click()
     await priorityOption(desktop, priority).click()
     await input.fill('Sample ' + priority)
     await send.click()
     const received = phone.locator('.received-message').filter({ hasText: 'Sample ' + priority })
     await received.waitFor()
-    if (priority === 'Normal') equal(await received.locator('.message-priority-tag').count(), 0)
-    else equal(await received.locator('.message-priority-tag').innerText(), priority)
+    const sent = desktop.locator('.sent-message').filter({ hasText: 'Sample ' + priority })
+    for (const row of [sent, received]) {
+      const tag = row.locator('.message-priority-tag')
+      if (priority === 'Normal') equal(await tag.count(), 0)
+      else {
+        equal(await tag.innerText(), priority)
+        const [tagBox, bubbleBox, bodyBox] = await Promise.all([
+          tag.boundingBox(), row.locator('.message-main').boundingBox(), row.locator('.message-main > p').boundingBox(),
+        ])
+        ok(Math.abs(tagBox.y + tagBox.height / 2 - bubbleBox.y - .5) < 1)
+        ok(bodyBox.y - tagBox.y - tagBox.height >= 4.99)
+      }
+    }
     equal(await selector.getAttribute('aria-label'), 'Message priority: Normal')
   }
   await input.fill('@')
@@ -83,6 +101,7 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
   await priorityButton(phone).tap()
   await priorityOption(phone, 'Normal').waitFor()
   equal(await priorityOption(phone, 'Announcement').count(), 0)
+  equal(await priorityOption(phone, 'Action Needed').count(), 0)
   await priorityOption(phone, 'FYI').tap()
   equal(await priorityButton(phone).getAttribute('aria-label'), 'Message priority: FYI')
   equal(await phone.locator('.mobile-priority').innerText(), 'FYI')

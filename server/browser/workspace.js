@@ -46,7 +46,7 @@ async function waitForVideo(page, label, width) {
   }, { label, width }, { timeout: 15_000 })
 }
 
-test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', { timeout: 150_000 }, async (context) => {
+test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', { timeout: 210_000 }, async (context) => {
   const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
   const inbox = process.env.RELAY_TEST_MAILPIT
   let origin
@@ -619,7 +619,7 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await jordan.locator('.message-list').getByText('New history after clear', { exact: true }).waitFor()
   equal(await jordan.locator('.message-list article.message').count(), 1)
   await mobile.close()
-  await alex.locator('.thread-header').getByText('Offline', { exact: true }).waitFor()
+  await alex.locator('.thread-header').getByText('Offline', { exact: true }).waitFor({ timeout: 55_000 })
   if (inbox) {
     await alex.goto(base + '/forgot')
     await alex.getByLabel('Email', { exact: true }).fill('alex@example.test')

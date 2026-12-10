@@ -1,5 +1,5 @@
 import { MessageReactions } from '../components/MessageReactions.jsx'
-import { PrioritySelect, PriorityTag } from '../components/MessagePriority.jsx'
+import { BubblePriorityTag, PrioritySelect, PriorityTag } from '../components/MessagePriority.jsx'
 import { GroupDetails, MessageReceipts, Panel } from '../components/ConversationDetails.jsx'
 import { MessageActions } from '../components/MessageActions.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
@@ -483,7 +483,7 @@ function Thread({ id, current, user, refresh }) {
       {messages.filter((message) => !pinnedOnly || message.pinned).map((message, index, visible) => {
         const previous = visible[index - 1]
         const dayChanged = dateKey(previous?.createdAt) !== dateKey(message.createdAt)
-        const marker = message.announcement ? 'announcement' : message.priority || 'normal'
+        const marker = message.announcement ? 'announcement' : (message.priority || 'normal').replace('action_needed', 'action-needed')
         const grouped = previous && !message.editedAt && !message.pinned && marker === 'normal' && !message.forwarded && !dayChanged && previous.author?._id === message.author?._id &&
           Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 300000 && message._id !== firstUnread
         const original = byId.get(message.replyTo)
@@ -495,10 +495,10 @@ function Thread({ id, current, user, refresh }) {
           {message._id === firstUnread && <div className="thread-divider unread-divider">Unread messages</div>}
           <article className={'message ' + (own ? 'sent-message' : 'received-message') + (grouped ? ' grouped-message' : '')}>
           {showAuthor && <div className="message-avatar">{!grouped && <Avatar user={message.author} />}</div>}
-          <div className="message-main">
+          <div className="message-main" data-priority={marker}>
+            <BubblePriorityTag priority={marker} />
             <div className="line message-meta">{showAuthor && !grouped && <strong>{message.author?.name || 'Former member'}</strong>}
               {message.editedAt && <span>Edited</span>}{message.pinned && <span>Pinned</span>}{message.forwarded && <span>Forwarded</span>}</div>
-            <PriorityTag priority={marker} />
             {message.replyTo && <blockquote>{original?.body ? <RichMessage text={original.body.slice(0, 120)} members={current?.members} /> : 'Earlier message'}</blockquote>}
             <p className={message.deletedAt ? 'muted' : ''}>{message.deletedAt ? 'Message deleted' : <RichMessage text={message.body} members={current?.members} />}</p>
             {!message.deletedAt && message.attachments.map((file) => file && <FileItem key={file._id} file={file} />)}

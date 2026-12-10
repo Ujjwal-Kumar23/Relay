@@ -462,6 +462,34 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 .thread .message-main { flex: 0 1 auto; width: fit-content; min-width: 5rem; max-width: min(76%, 46rem); position: relative; padding: .45rem .65rem .28rem; border: 1px solid var(--border); border-radius: .85rem .85rem .85rem .3rem; background: var(--surface); }
 .thread .sent-message .message-main { background: #d8f2e4; border-color: #c2e5d2; border-radius: .85rem .85rem .3rem .85rem; }
 [data-theme="dark"] .thread .sent-message .message-main { background: #1d4739; border-color: #376252; }
+.thread .message .message-main:has(> .message-priority-tag) {
+  --priority-tag-height: 1.6rem;
+  --priority-tag-half: calc(var(--priority-tag-height) / 2);
+  margin-top: var(--priority-tag-half);
+  padding-top: 0;
+  border-color: color-mix(in srgb, var(--priority-color) 75%, var(--border));
+  border-radius: .7rem;
+}
+.message-main > .message-priority-tag {
+  position: relative;
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  height: var(--priority-tag-height);
+  margin-top: calc(-1px - var(--priority-tag-half) + .5px);
+  margin-bottom: 5px;
+  padding-inline: .6rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--surface);
+  line-height: 1;
+}
+.message-main > .message-priority-tag > svg { flex: none; }
+.message-main > .message-priority-tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message-main:has(> .message-priority-tag) > p { margin-top: 0; }
+.message-main[data-priority="action-needed"], .message-main > [data-priority="action-needed"] { --priority-color: #087354; }
+[data-theme="dark"] .message-main[data-priority="action-needed"],
+[data-theme="dark"] .message-main > [data-priority="action-needed"] { --priority-color: #8edcbc; }
 .thread .message-meta { position: static; clip-path: none; width: auto; height: auto; min-height: 0; padding: 0; }
 .message-meta:empty, .message-main > p:empty { display: none; }
 .message-footer { display: flex; align-items: center; justify-content: end; gap: .42rem; min-height: 1rem; font-size: .68rem; color: var(--muted); margin-top: .18rem; }
