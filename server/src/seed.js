@@ -1,6 +1,8 @@
 import mongoose from 'mongoose'
 import { Channel, Conversation, Message, Team, User } from './models/index.js'
 import { hashPassword } from './services/auth.js'
+import { ensureUserNameIndex } from './services/user-names.js'
+import { userNameKey } from '../../shared/user-name.mjs'
 
 const adminEmail = process.env.RELAY_ADMIN_EMAIL?.trim().toLowerCase()
 const password = process.env.RELAY_SEED_PASSWORD
@@ -17,8 +19,9 @@ if (sample) {
 await mongoose.connect(process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/relay')
 try {
   await Promise.all([User, Team, Channel, Conversation].map((model) => model.init()))
+  await ensureUserNameIndex(User.collection)
   const people = await Promise.all(names.map(async ([name, email, role]) => User.findOneAndUpdate({ email }, {
-    $setOnInsert: { name, email, password: await hashPassword(password), role },
+    $setOnInsert: { name, nameKey: userNameKey(name), email, password: await hashPassword(password), role },
   }, { upsert: true, returnDocument: 'after' })))
   if (people[0].role !== 'admin') throw new Error('The configured email already belongs to a standard user. Choose a new address.')
   if (sample) {

@@ -1,16 +1,23 @@
 import { useLoad } from '../hooks/useLoad.js'
 import { NotificationSettings } from '../components/NotificationSettings.jsx'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Avatar } from '../components/Avatar.jsx'
 import { useFeedback } from '../context/feedback.jsx'
 import { api, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
+import { useNameAvailability } from '../hooks/useNameAvailability.js'
+import { NameAvailability } from '../components/NameAvailability.jsx'
+import { nameTaken } from '../../../shared/user-name.mjs'
 
 export function Settings() {
   const retention = useLoad('/retention').data
   const user = useSelector((state) => state.account.user)
+  const [name, setName] = useState(user.name)
+  const nameChanged = name !== user.name
+  const nameAvailability = useNameAvailability(name, nameChanged ? '/auth/me/name-availability' : null)
+  const canSaveName = !nameChanged || nameAvailability.status === 'available'
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { hash } = useLocation()
@@ -31,13 +38,25 @@ export function Settings() {
       </div>
       <form className="stack" onSubmit={async (event) => {
         event.preventDefault()
+        if (!canSaveName) return
         const form = new FormData(event.currentTarget)
         const response = await act(() => api.patch('/auth/me', {
-          name: form.get('name'), statusMessage: form.get('statusMessage'), status: form.get('status'), theme: form.get('theme'), notifications: form.has('notifications'), emailNotifications: form.has('emailNotifications'),
+          ...(nameChanged && { name }), statusMessage: form.get('statusMessage'), status: form.get('status'), theme: form.get('theme'), notifications: form.has('notifications'), emailNotifications: form.has('emailNotifications'),
+        }).catch((error) => {
+          if (error.response?.data?.error === nameTaken) nameAvailability.markTaken(name)
+          throw error
         }), 'Preferences saved')
-        if (response) dispatch(setUser(response.data))
+        if (response) {
+          setName(response.data.name)
+          dispatch(setUser(response.data))
+        }
       }}>
-        <label>Name<input name="name" required maxLength={80} defaultValue={user.name} /></label>
+        <div className="stack">
+          <label>Name<input name="name" required maxLength={80} value={name}
+            aria-invalid={nameAvailability.status === 'taken'} aria-describedby="name-availability"
+            onChange={(event) => setName(event.target.value)} /></label>
+          <NameAvailability status={nameAvailability.status} />
+        </div>
         <label>Custom status<input name="statusMessage" maxLength={120} placeholder="What should people know?" defaultValue={user.statusMessage} /></label>
         <label>Availability<select name="status" defaultValue={user.status}>
           {['Available', 'Busy', 'Away', 'Do Not Disturb'].map((status) => <option key={status}>{status}</option>)}
@@ -46,7 +65,7 @@ export function Settings() {
         <label className="line"><input name="notifications" type="checkbox" defaultChecked={user.notifications} /> Receive notifications</label>
         <label className="line"><input name="emailNotifications" type="checkbox" defaultChecked={user.emailNotifications} /> Email me about mentions, invitations, and reminders</label>
         {!user.emailVerified && <p className="muted">Complete a password reset to verify your email address before email notifications can be delivered.</p>}
-        <button className="primary">Save preferences</button>
+        <button className="primary" disabled={!canSaveName}>Save preferences</button>
       </form>
     </div>
     <NotificationSettings user={user} />

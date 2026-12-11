@@ -7,6 +7,7 @@ import { createApp } from '../src/app.js'
 import { workspaceRoutes } from '../src/routes/index.js'
 import { createAuth } from '../src/services/auth.js'
 import { createRealtime } from '../src/sockets/index.js'
+import { ensureUserNameIndex } from '../src/services/user-names.js'
 import * as models from '../src/models/index.js'
 
 export async function fixture(context, { frontend, sendReset } = {}) {
@@ -18,6 +19,7 @@ export async function fixture(context, { frontend, sendReset } = {}) {
   })
   await mongoose.connect(process.env.TEST_MONGODB_URI || mongo.getUri(), { dbName: 'relay_test_' + randomUUID().replaceAll('-', '') })
   await Promise.all(Object.values(models).map((model) => model.init()))
+  await ensureUserNameIndex(models.User.collection)
   const auth = createAuth('test-only-secret-that-is-longer-than-32-bytes')
   const events = createRealtime({ auth })
   const app = express()

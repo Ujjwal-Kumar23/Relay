@@ -11,6 +11,8 @@ import { createApp } from './app.js'
 import { createAuth } from './services/auth.js'
 import { startTeamDeletion } from './services/team-deletion.js'
 import { backfillGeneralChannels } from './services/channels.js'
+import { User } from './models/index.js'
+import { ensureUserNameIndex } from './services/user-names.js'
 
 const port = Number(process.env.PORT ?? 4000)
 const clientOrigin = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173'
@@ -19,6 +21,7 @@ const mail = createMailer({
   smtpUrl: process.env.SMTP_URL, resendKey: process.env.RESEND_API_KEY, from: process.env.MAIL_FROM, clientOrigin, production: process.env.NODE_ENV === 'production',
 })
 await mongoose.connect(process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/relay')
+await ensureUserNameIndex(User.collection)
 const iceServers = createIceConfig({
   staticServers: process.env.ICE_SERVERS_JSON, turnUrls: process.env.TURN_URLS, turnSecret: process.env.TURN_SHARED_SECRET,
 })

@@ -12,6 +12,7 @@ function model(name, fields, indexes = []) {
 
 export const User = model('User', {
   name: names(80), email: { ...names(254), lowercase: true, unique: true },
+  nameKey: { type: String, required: true, select: false },
   password: { ...names(100), select: false }, role: { type: String, enum: ['user', 'admin'], default: 'user' },
   disabled: { type: Boolean, default: false }, avatar: String, avatarData: { type: Buffer, select: false }, avatarMime: { type: String, select: false },
   status: { type: String, enum: ['Available', 'Busy', 'Away', 'Do Not Disturb'], default: 'Available' },

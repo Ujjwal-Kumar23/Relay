@@ -3,28 +3,53 @@ import { Router, raw } from 'express'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { Session, User } from '../models/index.js'
-import { HttpError, id, parse, text } from '../middleware/http.js'
+import { HttpError, id, parse } from '../middleware/http.js'
 import { comparePassword, digest, hashPassword, publicUser, resetToken } from '../services/auth.js'
+import { nameTaken, normalizeUserName, userNameKey } from '../../../shared/user-name.mjs'
 
 const email = z.email().max(254).transform((value) => value.toLowerCase())
 const password = z.string().min(10).max(72).refine((value) => Buffer.byteLength(value) <= 72, 'Password exceeds 72 bytes')
 const credentials = z.object({ email, password })
+const nameInput = z.string().max(4096).transform(normalizeUserName).pipe(z.string().min(1).max(80))
 const profile = z.object({
-  name: text(80).optional(), status: z.enum(['Available', 'Busy', 'Away', 'Do Not Disturb']).optional(),
+  name: z.string().max(4096).optional(), status: z.enum(['Available', 'Busy', 'Away', 'Do Not Disturb']).optional(),
   theme: z.enum(['light', 'dark']).optional(), notifications: z.boolean().optional(), emailNotifications: z.boolean().optional(),
   statusMessage: z.string().trim().max(120).optional(), onboarded: z.literal(true).optional(),
   sound: z.enum(['off', 'soft', 'chime']).optional(),
 }).strict()
+
+async function nameAvailable(name, except = undefined) {
+  return !await User.exists({ nameKey: userNameKey(name), ...(except && { _id: { $ne: except } }) }).collation({ locale: 'simple' })
+}
+
+async function saveWithUniqueName(save) {
+  try {
+    return await save()
+  } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.nameKey) throw new HttpError(409, nameTaken)
+    throw error
+  }
+}
 
 export function authRoutes(auth, sendReset, onSessionRevoked = () => {}) {
   const router = Router()
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 25, keyGenerator: (req) => ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? 'unknown'), standardHeaders: 'draft-8', legacyHeaders: false,
     message: { error: 'Too many attempts. Try again later.' } })
   const dummyHash = hashPassword('unused-dummy-password')
+  const availabilityLimit = rateLimit({
+    windowMs: 60_000, limit: 60, keyGenerator: (req) => ipKeyGenerator(req.ip ?? 'unknown'),
+    standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many name checks. Try again shortly.' },
+  })
+
+  router.get('/name-availability', availabilityLimit, async (req, res) => {
+    res.json({ available: await nameAvailable(parse(nameInput, req.query.name)) })
+  })
 
   router.post('/register', limit, async (req, res) => {
-    const input = parse(credentials.extend({ name: text(80) }), req.body)
-    const user = await User.create({ ...input, password: await hashPassword(input.password) })
+    const input = parse(credentials.extend({ name: nameInput }), req.body)
+    if (!await nameAvailable(input.name)) throw new HttpError(409, nameTaken)
+    const hashed = await hashPassword(input.password)
+    const user = await saveWithUniqueName(() => User.create({ ...input, nameKey: userNameKey(input.name), password: hashed }))
     res.status(201).json(await auth.issue(user, 0))
   })
 
@@ -60,9 +85,18 @@ export function authRoutes(auth, sendReset, onSessionRevoked = () => {}) {
 
   router.use(auth.required)
   router.get('/me', (req, res) => res.json(publicUser(req.user)))
+  router.get('/me/name-availability', availabilityLimit, async (req, res) => {
+    res.json({ available: await nameAvailable(parse(nameInput, req.query.name), req.user._id) })
+  })
   router.patch('/me', async (req, res) => {
-    req.user.set(parse(profile, req.body))
-    await req.user.save()
+    const { name: nameCandidate, ...fields } = parse(profile, req.body)
+    if (nameCandidate !== undefined && nameCandidate !== req.user.name) {
+      const name = parse(nameInput, nameCandidate)
+      if (!await nameAvailable(name, req.user._id)) throw new HttpError(409, nameTaken)
+      req.user.set({ name, nameKey: userNameKey(name) })
+    }
+    req.user.set(fields)
+    await saveWithUniqueName(() => req.user.save())
     res.json(publicUser(req.user))
   })
   router.put('/me/avatar', raw({ type: 'image/*', limit: '1mb' }), async (req, res) => {

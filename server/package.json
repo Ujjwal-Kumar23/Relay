@@ -6,7 +6,8 @@
     "dev": "node --watch --env-file-if-exists=.env src/index.js",
     "start": "node --env-file-if-exists=.env src/index.js",
     "test": "node --test",
-    "seed": "node --env-file-if-exists=.env src/seed.js"
+    "seed": "node --env-file-if-exists=.env src/seed.js",
+    "audit:names": "node src/audit-user-names.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

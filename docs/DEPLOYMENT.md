@@ -31,6 +31,12 @@ Set `VITE_API_URL` on Vercel to the HTTPS Render origin and deploy the productio
 
 Use two dedicated test accounts to check registration, sign-in, private and group messages, activity notifications, and authorized file upload, preview, and download. Check password reset against an inbox you control and verify opt-in notification delivery. Test audio, video, and screen sharing between two networks and inspect the selected ICE pair for a relay candidate. Record the deployed URLs and observed results in [PROGRESS.md](../PROGRESS.md) after those checks pass.
 
+## Account name uniqueness
+
+Before releasing the first name-uniqueness build, run `npm run audit:names -w server` with `NAME_AUDIT_MONGODB_URI` set to an authorized read-only connection to the production database. The audit projects only account IDs, names, and normalized keys. It includes disabled accounts and reports conflicts without writing data. Resolve any reported conflicts explicitly with the account owner and rerun the audit before releasing.
+
+During the first rolling deployment, the unique index skips records without a name key so the retiring API can finish serving requests. The new API backfills only internal name keys, requires a key on registrations and profile name changes, and checks the collection before accepting traffic. After the previous instance has retired, rerun the read-only audit to confirm the index is present and there are zero missing, stale, or duplicate keys. If the audit reports missing or stale keys and no duplicate names, rerun the name-key backfill. Review any newly reported duplicates before making further account changes.
+
 
 ## Mobile release and retention
 

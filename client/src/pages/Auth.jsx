@@ -4,6 +4,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ArrowRight, CalendarDays, Eye, EyeOff, LockKeyhole, Mail, MessagesSquare, Send, Users, Video } from 'lucide-react'
 import { api, errorText, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
+import { useNameAvailability } from '../hooks/useNameAvailability.js'
+import { NameAvailability } from '../components/NameAvailability.jsx'
+import { nameTaken, userNameKey } from '../../../shared/user-name.mjs'
 import './EmeraldLogin.css'
 
 const labels = { login: 'Sign in', register: 'Create account', forgot: 'Reset your password', reset: 'Choose a new password' }
@@ -36,13 +39,17 @@ export function AuthPage({ mode }) {
   const [result, setResult] = useState({})
   const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [name, setName] = useState('')
+  const registration = mode === 'register'
+  const nameAvailability = useNameAvailability(name, registration ? '/auth/name-availability' : null)
   const login = mode === 'login'
   async function submit(event) {
     event.preventDefault()
-    if (busy) return
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    if (busy || (registration && (nameAvailability.status !== 'available' || typeof values.name !== 'string' ||
+      userNameKey(values.name) !== userNameKey(name)))) return
     setBusy(true)
     setResult({})
-    const values = Object.fromEntries(new FormData(event.currentTarget))
     if (mode === 'reset') values.token = new URLSearchParams(hash.slice(1)).get('token') || query.get('token')
     try {
       const { data } = await api.post('/auth/' + mode, values)
@@ -55,7 +62,9 @@ export function AuthPage({ mode }) {
       } else if (mode === 'reset') navigate('/login', { replace: true })
       else setResult({ message: data.message })
     } catch (error) {
-      setResult({ error: errorText(error) })
+      const message = errorText(error)
+      if (registration && message === nameTaken) nameAvailability.markTaken(values.name)
+      else setResult({ error: message })
     } finally {
       setBusy(false)
     }
@@ -77,7 +86,12 @@ export function AuthPage({ mode }) {
       {login ? <div><h1 id="auth-title">Welcome back</h1>
         <p className="emerald-subtitle">Sign in to your workspace.</p></div> : <h1 id="auth-title">{labels[mode]}</h1>}
       <form className="stack" onSubmit={submit}>
-        {mode === 'register' && <label>Name<input name="name" autoComplete="name" required maxLength={80} /></label>}
+        {registration && <div className="stack">
+          <label>Name<input name="name" autoComplete="name" required maxLength={80} value={name}
+            aria-invalid={nameAvailability.status === 'taken'} aria-describedby="name-availability"
+            onChange={(event) => setName(event.target.value)} /></label>
+          <NameAvailability status={nameAvailability.status} />
+        </div>}
         {mode !== 'reset' && <label>Email{login ? <span className="emerald-input"><Mail aria-hidden="true" />{email}</span> : email}</label>}
         {mode !== 'forgot' && <label>Password<span className={'password-field' + (login ? ' emerald-input' : '')}>{login && <LockKeyhole aria-hidden="true" />}
           <input name="password" aria-label="Password" type={showPassword ? 'text' : 'password'} minLength={mode === 'login' ? undefined : 10}
@@ -85,7 +99,7 @@ export function AuthPage({ mode }) {
             onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>}
         {result.error && <p className="error" role="alert">{result.error}</p>}
         {result.message && <p role="status">{result.message}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Working…' : mode === 'forgot' ? 'Send reset link' : labels[mode]}
+        <button className="primary" disabled={busy || (registration && nameAvailability.status !== 'available')}>{busy ? 'Working…' : mode === 'forgot' ? 'Send reset link' : labels[mode]}
           {login && !busy && <ArrowRight size={17} aria-hidden="true" />}</button>
       </form>
       <div className="auth-links">
