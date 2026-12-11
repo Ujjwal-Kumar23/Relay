@@ -28,7 +28,11 @@ export function MessageReactions({ emojis, reactions, members, user, react }) {
           return <li key={id} className="line">
             <Avatar user={member} />
             <strong>{member?.name || (id === user ? 'You' : 'Former member')}</strong>
-            {id === user && <button type="button" className="remove-reaction" onClick={() => react(emoji)}
+            {id === user && <button type="button" className="remove-reaction" onClick={(event) => {
+              event.currentTarget.closest('dialog').close()
+              setOpen(false)
+              react(emoji, event.currentTarget.closest('.message'), event)
+            }}
               aria-label={'Remove your ' + emoji + ' reaction'}>Remove</button>}
           </li>
         })}</ul>

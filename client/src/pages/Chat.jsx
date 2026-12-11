@@ -10,7 +10,7 @@ import { RichMessage } from '../components/RichMessage.jsx'
 import { VoiceButton } from '../components/VoiceButton.jsx'
 import { ChatMenu, ConversationPreferences } from '../components/ChatMenu.jsx'
 import { FileItem } from '../components/FileItem.jsx'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, Bold, Code, Copy, Ellipsis, Flag, Forward, Hash, ImagePlus, Info, Italic, MessageCirclePlus, MessagesSquare, Paperclip, Pencil, Phone, Pin, PinOff, Plus, Reply, Search, Send, Smile, Trash2, Video, X } from 'lucide-react'
@@ -24,6 +24,10 @@ import { People } from '../components/People.jsx'
 
 const emojis = ['👍', '❤️', '😂', '🎉', '👀']
 const reactions = [...emojis, '\u{1f525}', '\u{1f64c}', '\u{1f622}', '\u{1f44f}']
+function containsPoint(row, x, y) {
+  const { left, top, right, bottom } = row.getBoundingClientRect()
+  return x >= left && x < right && y >= top && y < bottom
+}
 const dateKey = (value) => new Date(value).toDateString()
 const dateLabel = (value) => {
   const today = new Date()
@@ -159,6 +163,22 @@ function Thread({ id, current, user, refresh }) {
   const location = useLocation()
   const [information, setInformation] = useState(Boolean(location.state?.members))
   const [receipt, setReceipt] = useState(null)
+  const [dismissedReactions, setDismissedReactions] = useState(() => new Map())
+  useLayoutEffect(() => {
+    if (!dismissedReactions.size) return
+    function trackPointer({ pointerType, clientX, clientY }) {
+      if (pointerType !== 'mouse') return
+      const next = new Map(dismissedReactions)
+      for (const [id, { row, x, y, startedOutside }] of dismissedReactions) {
+        if (!row?.isConnected || ((x !== clientX || y !== clientY) &&
+          (startedOutside || !containsPoint(row, clientX, clientY)))) next.delete(id)
+      }
+      if (next.size !== dismissedReactions.size) setDismissedReactions(next)
+    }
+    // Closing a picker can change hit testing without the pointer moving.
+    document.addEventListener('pointermove', trackPointer, true)
+    return () => document.removeEventListener('pointermove', trackPointer, true)
+  }, [dismissedReactions])
   useEffect(() => {
     if (location.state?.members) setInformation(true)
   }, [location.key, location.state])
@@ -470,6 +490,23 @@ function Thread({ id, current, user, refresh }) {
           Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 300000 && message._id !== firstUnread
         const original = byId.get(message.replyTo)
         const own = message.author?._id === user.id
+        const reactionDismissed = dismissedReactions.has(message._id)
+        const restoreReactionTools = () => {
+          if (!reactionDismissed) return
+          setDismissedReactions((current) => {
+            const next = new Map(current)
+            next.delete(message._id)
+            return next
+          })
+        }
+        const react = (emoji, row, event) => {
+          const { clientX: x, clientY: y, detail } = event
+          setDismissedReactions((current) => new Map(current).set(message._id, {
+            row, x, y, startedOutside: Boolean(detail && row && !containsPoint(row, x, y)),
+          }))
+          row?.focus({ preventScroll: true })
+          void modify(message, { emoji })
+        }
         const showAuthor = !own && current?.kind !== 'direct'
         const receipts = (current?.receiptMarks || []).filter((date) => date >= message.createdAt).length
         const body = message.deletedAt ? 'Message deleted' : message.body
@@ -482,7 +519,12 @@ function Thread({ id, current, user, refresh }) {
         return <div key={message._id}>
           {dayChanged && <div className="thread-divider">{dateLabel(message.createdAt)}</div>}
           {message._id === firstUnread && <div className="thread-divider unread-divider">Unread messages</div>}
-          <article className={'message ' + (own ? 'sent-message' : 'received-message') + (grouped ? ' grouped-message' : '')}>
+          <article className={'message ' + (own ? 'sent-message' : 'received-message') + (grouped ? ' grouped-message' : '')}
+            tabIndex={-1} data-reaction-dismissed={reactionDismissed || undefined}
+            onPointerDown={(event) => { if (event.pointerType !== 'mouse') restoreReactionTools() }}
+            onFocus={(event) => {
+              if (event.target.closest('.message-tools') && event.target.matches(':focus-visible')) restoreReactionTools()
+            }}>
           {showAuthor && <div className="message-avatar">{!grouped && <Avatar user={message.author} />}</div>}
           <div className="message-main" data-priority={marker}>
             <BubblePriorityTag priority={marker} />
@@ -493,7 +535,7 @@ function Thread({ id, current, user, refresh }) {
             {!message.deletedAt && message.attachments.map((file) => file && <FileItem key={file._id} file={file} />)}
             {!body && <p className="message-delivery-only">{delivery}</p>}
             {!message.deletedAt && <>
-              <MessageActions emojis={reactions} react={(emoji) => modify(message, { emoji })} actions={[
+              <MessageActions emojis={reactions} react={react} actions={[
                 ['Reply', Reply, () => { setEdit(null); setReply(message); editor.current.focus() }],
                 message.body && ['Forward', Forward, () => setForwarding(message)],
                 message.body && ['Copy message', Copy, () => void act(() => navigator.clipboard.writeText(readDraft(message.body, current?.members).body), 'Message copied')],
@@ -507,7 +549,7 @@ function Thread({ id, current, user, refresh }) {
               ]} />
             </>}
             {!message.deletedAt && <MessageReactions emojis={reactions} reactions={message.reactions}
-              members={current?.members} user={user.id} react={(emoji) => modify(message, { emoji })} />}
+              members={current?.members} user={user.id} react={react} />}
           </div>
         </article></div>
       })}

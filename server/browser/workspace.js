@@ -269,7 +269,7 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await reactors.getByText('Jordan', { exact: true }).waitFor()
   await reactors.getByRole('button', { name: 'Remove your ' + thumb + ' reaction' }).click()
   await receivedBubble.getByRole('button', { name: 'View reactions, 2 reactions', exact: true }).waitFor()
-  await reactors.getByRole('button', { name: 'Close reactions' }).click()
+  await reactors.waitFor({ state: 'detached' })
   await alex.getByRole('button', { name: 'Search conversation', exact: true }).click()
   await alex.getByRole('searchbox', { name: 'Find messages in this conversation' }).fill('live Relay')
   await alex.getByRole('button', { name: 'Find', exact: true }).click()

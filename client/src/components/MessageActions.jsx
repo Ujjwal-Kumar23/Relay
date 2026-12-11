@@ -14,6 +14,10 @@ export function MessageActions({ actions, emojis, react }) {
     button.current = event.currentTarget
     setMode(next)
   }
+  function selectReaction(emoji, event) {
+    setMode(null)
+    react(emoji, (button.current ?? event.currentTarget).closest('.message'), event)
+  }
   useEffect(() => {
     if (!mode) return
     const trigger = button.current
@@ -37,7 +41,7 @@ export function MessageActions({ actions, emojis, react }) {
   }, [mode])
   return <div className="message-tools line">
     <div className="quick-reactions line">{emojis.slice(0, 5).map((emoji) =>
-      <button key={emoji} type="button" aria-label={'React ' + emoji} onClick={() => react(emoji)}>{emoji}</button>)}</div>
+      <button key={emoji} type="button" aria-label={'React ' + emoji} onClick={(event) => selectReaction(emoji, event)}>{emoji}</button>)}</div>
     <button type="button" aria-label="Choose reaction" aria-expanded={mode === 'emoji'} onClick={(event) => open('emoji', event)}><SmilePlus size={16} /></button>
     <button type="button" aria-label="Message actions" aria-expanded={mode === 'actions'} onClick={(event) => open('actions', event)}><Ellipsis size={18} /></button>
     {mode && createPortal(<div ref={popup} role="group" aria-label={mode === 'actions' ? 'Message actions' : 'Reactions'}
@@ -45,7 +49,7 @@ export function MessageActions({ actions, emojis, react }) {
       {mode === 'actions' ? actions.filter(Boolean).map(([label, Icon, run]) =>
         <button key={label} type="button" onClick={() => { setMode(null); button.current.focus(); run() }}><Icon size={16} />{label}</button>)
         : emojis.map((emoji) => <button key={emoji} type="button" aria-label={'React ' + emoji}
-          onClick={() => { setMode(null); button.current.focus(); react(emoji) }}>{emoji}</button>)}
+          onClick={(event) => selectReaction(emoji, event)}>{emoji}</button>)}
     </div>, document.body)}
   </div>
 }

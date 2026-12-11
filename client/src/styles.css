@@ -225,7 +225,8 @@ button:has(> svg) { display: inline-flex; align-items: center; justify-content: 
 .chat-row { transition: background-color .16s ease; }
 .menu-items, .emoji-picker[open] > div { animation: incoming .16s ease-out; }
 .thread .message-meta strong { color: var(--accent); }
-.thread .message:focus-within { background: var(--hover); border-radius: .4rem; }
+.thread .message:focus-within:not(:focus):not([data-reaction-dismissed]) { background: var(--hover); border-radius: .4rem; }
+.thread .message:focus { outline: none; }
 .chat-search .line { align-items: stretch; }
 .composer button:focus-visible, .profile-menu a:focus-visible, .chat-menu button:focus-visible { outline-offset: 1px; }
 .call-stage audio, .file-preview audio { max-width: 100%; }
@@ -296,8 +297,9 @@ button:has(> svg) { display: inline-flex; align-items: center; justify-content: 
 .message-tools .quick-reactions { gap: .1rem; }
 @media (hover: hover) and (pointer: fine) {
   .message-tools { opacity: 0; pointer-events: none; }
-  .message:hover .message-tools, .message:focus-within .message-tools, .message-tools:has([aria-expanded="true"]) { opacity: 1; pointer-events: auto; }
+  .message:hover .message-tools, .message:focus-within:not(:focus) .message-tools, .message-tools:has([aria-expanded="true"]) { opacity: 1; pointer-events: auto; }
 }
+.thread .message[data-reaction-dismissed] .message-tools { opacity: 0; pointer-events: none; }
 .floating-message-menu { position: fixed; z-index: 20; display: grid; gap: .15rem; width: 12rem; max-height: calc(100dvh - 16px); overflow: auto; padding: .35rem; background: #fff; color: #142b24; border: 1px solid #b7ccc4; border-radius: .65rem; box-shadow: 0 10px 28px #09251b33; }
 body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #152821; color: #e3f6ec; border-color: #38564b; }
 .floating-message-menu button { justify-content: start; background: transparent; color: inherit; border: 0; text-align: left; }
