@@ -12,7 +12,7 @@ export function MessageActions({ actions, emojis, react }) {
   useDismissibleMenu({ open: mode, trigger: button, panel: popup, dismiss: () => setMode(null) })
   useEffect(() => {
     if (mode || !shownMode) return
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 230
     const timer = setTimeout(() => setShownMode(null), delay)
     return () => clearTimeout(timer)
   }, [mode, shownMode])
@@ -34,9 +34,10 @@ export function MessageActions({ actions, emojis, react }) {
       const bounds = trigger.getBoundingClientRect()
       const { offsetWidth: width, offsetHeight: height } = panel
       const left = Math.max(8, Math.min(bounds.right - width, window.innerWidth - width - 8))
-      const top = Math.max(8, bounds.bottom + height + 8 <= window.innerHeight
+      const opensUp = bounds.bottom + height + 8 > window.innerHeight
+      const top = Math.max(8, !opensUp
         ? bounds.bottom + 4 : bounds.top - height - 4)
-      setPosition({ left, top })
+      setPosition({ left, top, opensUp })
     }
     place()
     panel.querySelector('button')?.focus()
@@ -54,7 +55,8 @@ export function MessageActions({ actions, emojis, react }) {
     <button type="button" aria-label="Message actions" aria-expanded={mode === 'actions'} onClick={(event) => open('actions', event)}><Ellipsis size={18} /></button>
     {shownMode && createPortal(<div ref={popup} role="group" aria-label={shownMode === 'actions' ? 'Message actions' : 'Reactions'}
       className={'floating-message-menu ' + (shownMode === 'emoji' ? 'reaction-picker' : '')}
-      data-open={Boolean(mode)} aria-hidden={!mode} inert={!mode} style={position}>
+      data-open={Boolean(mode)} data-opens-up={position.opensUp} aria-hidden={!mode} inert={!mode}
+      style={{ left: position.left, top: position.top }}>
       {shownMode === 'actions' ? actions.filter(Boolean).map(([label, Icon, run]) =>
         <button key={label} type="button" onClick={() => { setMode(null); button.current.focus(); run() }}><Icon size={16} />{label}</button>)
         : emojis.map((emoji) => <button key={emoji} type="button" aria-label={'React ' + emoji}

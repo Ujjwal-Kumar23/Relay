@@ -72,9 +72,20 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   equal(await mobile.locator('.workspace').getAttribute('data-theme'), 'dark')
   equal(await desktop.evaluate(() => window.motionCalls.filter(({ id }) => id).length), 0)
   for (const page of [desktop, mobile]) {
+    const conversationMotion = await page.locator('.thread').evaluate((element) => {
+      const { animationName, animationDuration, animationDirection, animationIterationCount } = getComputedStyle(element)
+      return [animationName, animationDuration, animationDirection, animationIterationCount]
+    })
+    deepEqual(conversationMotion, ['relay-conversation-genie', '0.23s', 'normal', '1'])
     const profile = page.getByLabel('Account menu')
     await profile.click()
-    await page.locator('.profile-menu').getByRole('link', { name: 'Settings', exact: true }).waitFor()
+    const profilePanel = page.locator('.profile-menu')
+    await profilePanel.getByRole('link', { name: 'Settings', exact: true }).waitFor()
+    const transition = await profilePanel.evaluate((element) => {
+      const { transitionProperty, transitionDuration } = getComputedStyle(element)
+      return [transitionProperty.split(', '), transitionDuration.split(', ')]
+    })
+    equal(transition[1][transition[0].indexOf('clip-path')], '0.23s')
     await profile.press('Escape')
     equal(await profile.evaluate((element) => element.parentElement.open), false)
     ok(await page.locator('.workspace').evaluate((element) => getComputedStyle(element).transitionProperty.includes('--glass-base')))
