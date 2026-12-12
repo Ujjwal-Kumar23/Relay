@@ -554,6 +554,12 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
 
   await jordan.getByLabel('Open navigation').click()
   await jordan.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: /^Activity/ }).click()
+  await jordan.getByRole('heading', { name: 'Activity', exact: true }).waitFor()
+  // Earlier chat messages may already be read. Create an unread notice while Jordan is on Activity.
+  const authorToken = await alex.evaluate(() => sessionStorage.getItem('relay.session'))
+  equal((await call('/conversations/' + chat.split('/').at(-1) + '/messages', {
+    method: 'POST', token: authorToken, body: { body: 'Unread activity check' },
+  })).status, 201)
   await jordan.getByRole('button', { name: 'Mark all read' }).click()
   await jordan.getByRole('button', { name: 'Mark all read' }).waitFor({ state: 'hidden' })
   await nav.getByRole('link', { name: 'Admin', exact: true }).click()

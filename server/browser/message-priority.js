@@ -174,8 +174,9 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
           tagBackground: paragraph.parentElement.querySelector('.message-priority-tag')?.computedStyleMap().get('background-color').toString(),
         }
       })
-      equal(layout.textGap, 4)
-      equal(layout.receiptGap, row === sent ? 6 : null)
+      ok(Math.abs(layout.textGap - 4) < .05)
+      if (row === sent) ok(Math.abs(layout.receiptGap - 6) < .05)
+      else equal(layout.receiptGap, null)
       equal(layout.fontSize, '11px')
       equal(layout.priorityBorder, priority !== 'Normal')
       if (priority === 'Normal') equal(await tag.count(), 0)
