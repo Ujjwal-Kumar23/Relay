@@ -98,7 +98,7 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   const editor = mobile.getByLabel('Message', { exact: true })
   await editor.fill('A draft')
   await dots(desktop).waitFor()
-  await status(desktop).getByText('Typing...', { exact: true }).waitFor()
+  equal(await status(desktop).innerText(), 'Online')
   equal(await dots(desktop).count(), 1)
   equal(await dots(mobile).count(), 0)
   deepEqual(await dots(desktop).locator('i').evaluateAll((elements) => elements.map((element) =>
@@ -112,6 +112,7 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   const desktopEditor = desktop.getByLabel('Message', { exact: true })
   await desktopEditor.fill('A draft for mobile')
   await dots(mobile).waitFor()
+  equal(await status(mobile).innerText(), 'Online')
   equal(await dots(mobile).locator('i').first().evaluate((element) => getComputedStyle(element).animationDuration), '1.2s')
   equal(await dots(desktop).count(), 0)
   const send = desktop.getByRole('button', { name: 'Send message', exact: true })
@@ -156,24 +157,38 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   await dots(desktop).waitFor({ state: 'detached', timeout: 1500 })
 
   await open(desktop, group._id)
+  await open(mobile, group._id)
   await desktop.getByRole('heading', { name: 'Planning' }).waitFor()
   sender.emit('typing', group._id)
   third.emit('typing', group._id)
-  await status(desktop).getByText('Blake and Casey are typing...').or(status(desktop).getByText('Casey and Blake are typing...')).waitFor()
+  await dots(desktop).getByText(/(?:Blake and Casey|Casey and Blake) are typing/).waitFor({ state: 'attached' })
+  await dots(mobile).waitFor()
+  for (const page of [desktop, mobile]) {
+    equal(await page.locator('.thread-header .group-count').innerText(), '3 members')
+    equal(await status(page).count(), 0)
+  }
   equal(await dots(desktop).count(), 1)
   sender.close()
-  await status(desktop).getByText('Casey is typing...', { exact: true }).waitFor()
+  await dots(desktop).getByText('Casey is typing...', { exact: true }).waitFor({ state: 'attached' })
   third.emit('typing:stop')
   await dots(desktop).waitFor({ state: 'detached' })
   sender.connect()
   await once(sender, 'connect')
+  const mobileChannelObserver = await pageFor(alex, true)
   for (const id of [channel, independent._id]) {
-    await open(desktop, id)
-    await desktop.locator('.channel-team-link').waitFor()
+    const observers = [desktop, mobileChannelObserver]
+    await Promise.all(observers.map(async (page) => {
+      await open(page, id)
+      await page.locator('.channel-team-link').waitFor()
+    }))
     sender.emit('typing', id)
-    await status(desktop).getByText('Blake is typing...', { exact: true }).waitFor()
+    await Promise.all(observers.map(async (page) => {
+      await dots(page).waitFor()
+      equal(await page.locator('.thread-header .group-count').innerText(), '2 members')
+      equal(await status(page).count(), 0)
+    }))
     sender.emit('typing:stop')
-    await dots(desktop).waitFor({ state: 'detached' })
+    await Promise.all(observers.map((page) => dots(page).waitFor({ state: 'detached' })))
     sender.disconnect().connect()
     await once(sender, 'connect')
   }

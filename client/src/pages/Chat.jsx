@@ -445,17 +445,16 @@ function Thread({ id, current, user, refresh }) {
         {team && <Link className="channel-team-link" to={'/teams/' + team._id}>{team.name}</Link>}
         {independent && <Link className="channel-team-link" to="/teams#your-channels">Your Channels</Link>}
         <h2>{group ? <button className="group-title" type="button" onClick={viewMembers}>{title}</button> : title}</h2>
-        {team && !typingNames.length && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
+        {team && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
           {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}</button>}
-        {independent && !typingNames.length && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
+        {independent && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
           {current.members.length} {current.members.length === 1 ? 'member' : 'members'}</button>}
-        {group && !typingNames.length && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
-        {(partner || typingNames.length > 0) && <p className="muted chat-presence" role="status" title={partner?.status}>
-          {typingNames.length ? typingLabel
-            : <>{online !== null && <span aria-hidden="true" className={'presence-dot' + (online ? ' online' : '')} />}
-              {online === null ? 'Connecting' : online ? 'Online' : 'Offline'}
-              {online && partner?.status !== 'Available' && ' · ' + partner.status}
-              {partner?.statusMessage && ' · ' + partner.statusMessage}</>}
+        {group && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
+        {partner && <p className="muted chat-presence" role="status" title={partner.status}>
+          {online !== null && <span aria-hidden="true" className={'presence-dot' + (online ? ' online' : '')} />}
+          {online === null ? 'Connecting' : online ? 'Online' : 'Offline'}
+          {online && partner.status !== 'Available' && ' · ' + partner.status}
+          {partner.statusMessage && ' · ' + partner.statusMessage}
         </p>}</div></div>
       <div className="line desktop-thread-actions">{channelCall && <Link className="channel-join" to={'/meetings/' + channelCall._id}>Join call</Link>}
       {current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={() => call(video)}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}
@@ -579,7 +578,9 @@ function Thread({ id, current, user, refresh }) {
           </div>
         </article></div>
       })}
-      {showTyping && <div className="typing-bubble" aria-hidden="true"><i /><i /><i /></div>}
+      {showTyping && <div className="typing-bubble" role="status">
+        <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /><span className="sr-only">{typingLabel}</span>
+      </div>}
     </div>
     {!atBottom && !pinnedOnly && <button className="jump-bottom" type="button" onClick={() => setAtBottom(true)}><ArrowDown size={16} /> Latest messages</button>}
     <form className={'composer stack' + (dragging ? ' dropping' : '')} onSubmit={submit}
