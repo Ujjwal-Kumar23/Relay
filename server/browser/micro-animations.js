@@ -71,6 +71,18 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   equal(await desktop.locator('.workspace').getAttribute('data-theme'), 'light')
   equal(await mobile.locator('.workspace').getAttribute('data-theme'), 'dark')
   equal(await desktop.evaluate(() => window.motionCalls.filter(({ id }) => id).length), 0)
+  for (const page of [desktop, mobile]) {
+    const profile = page.getByLabel('Account menu')
+    await profile.click()
+    await page.locator('.profile-menu').getByRole('link', { name: 'Settings', exact: true }).waitFor()
+    await profile.press('Escape')
+    equal(await profile.evaluate((element) => element.parentElement.open), false)
+    ok(await page.locator('.workspace').evaluate((element) => getComputedStyle(element).transitionProperty.includes('--glass-base')))
+  }
+  await desktop.getByRole('button', { name: 'Hide navigation' }).click()
+  await desktop.waitForFunction(() => document.querySelector('.rail').getBoundingClientRect().width === 0)
+  await desktop.getByRole('button', { name: 'Show navigation' }).click()
+  await desktop.waitForFunction(() => document.querySelector('.rail').getBoundingClientRect().width > 80)
 
   const editor = mobile.getByLabel('Message', { exact: true })
   await editor.fill('A draft')
@@ -86,6 +98,22 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   await dots(desktop).waitFor({ state: 'detached', timeout: 1500 })
   await status(desktop).getByText('Online', { exact: true }).waitFor()
 
+  const desktopEditor = desktop.getByLabel('Message', { exact: true })
+  await desktopEditor.fill('A draft for mobile')
+  await dots(mobile).waitFor()
+  equal(await dots(mobile).locator('i').first().evaluate((element) => getComputedStyle(element).animationDuration), '1.2s')
+  equal(await dots(desktop).count(), 0)
+  const send = desktop.getByRole('button', { name: 'Send message', exact: true })
+  const sendBox = await send.boundingBox()
+  await desktop.mouse.move(sendBox.x + sendBox.width / 2, sendBox.y + sendBox.height / 2)
+  await desktop.mouse.down()
+  await desktop.waitForFunction(() => Number(getComputedStyle(document.querySelector('.composer-send')).scale) < .98)
+  await desktop.mouse.move(sendBox.x - 12, sendBox.y - 12)
+  await desktop.mouse.up()
+  ok(await desktop.locator('.composer-row').evaluate((element) => getComputedStyle(element).transitionProperty.includes('box-shadow')))
+  await desktopEditor.fill('')
+  await dots(mobile).waitFor({ state: 'detached', timeout: 1500 })
+
   sender.emit('typing', direct._id)
   await dots(desktop).waitFor()
   await dots(desktop).waitFor({ state: 'detached', timeout: 3500 })
@@ -97,6 +125,8 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   await desktop.waitForFunction((messageId) => window.motionCalls.some(({ id, options }) =>
     id === messageId && options.duration === 240), received._id)
   equal(await desktop.evaluate((messageId) => window.motionCalls.filter(({ id }) => id === messageId).length, received._id), 1)
+  await post(group._id, 'Unread in another conversation')
+  await desktop.waitForFunction(() => window.motionCalls.some(({ className }) => className === 'rail-count'))
 
   const message = desktop.locator('[data-message-id="' + received._id + '"]')
   await message.hover()

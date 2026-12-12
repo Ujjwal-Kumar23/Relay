@@ -126,6 +126,7 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
     equal(denied.status, 403)
   }
   const menu = desktop.getByRole('menu', { name: 'Message priority' })
+  await menu.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)))
   const [menuBox, buttonBox] = await Promise.all([menu.boundingBox(), priorityButton(desktop).boundingBox()])
   ok(menuBox.y + menuBox.height <= buttonBox.y)
   equal(menuBox.width, buttonBox.width)
@@ -155,6 +156,7 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
     await received.waitFor()
     const sent = desktop.locator('.sent-message').filter({ hasText: 'Sample ' + priority })
     for (const row of [sent, received]) {
+      await row.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)))
       const tag = row.locator('.message-priority-tag')
       const layout = await row.locator('.message-main > p').evaluate((paragraph) => {
         const delivery = paragraph.querySelector('.message-delivery')
@@ -227,8 +229,8 @@ test('Priority composer and @all work on desktop and mobile', { timeout: 75_000 
   await priorityOption(phone, 'Normal').waitFor()
   equal(await priorityOption(phone, 'Announcement').count(), 0)
   equal(await priorityOption(phone, 'Action Needed').count(), 0)
-  equal((await phone.getByRole('menu', { name: 'Message priority' }).boundingBox()).width,
-    (await priorityButton(phone).boundingBox()).width)
+  equal(await phone.getByRole('menu', { name: 'Message priority' }).evaluate((element) => element.offsetWidth),
+    await priorityButton(phone).evaluate((element) => element.offsetWidth))
   await priorityOption(phone, 'FYI').tap()
   equal(await priorityButton(phone).getAttribute('aria-label'), 'Message priority: FYI')
   await phone.getByRole('button', { name: 'Send message' }).tap()

@@ -10,6 +10,12 @@ export function MessageActions({ actions, emojis, react }) {
   const [shownMode, setShownMode] = useState(null)
   const [position, setPosition] = useState({})
   useDismissibleMenu({ open: mode, trigger: button, panel: popup, dismiss: () => setMode(null) })
+  useEffect(() => {
+    if (mode || !shownMode) return
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
+    const timer = setTimeout(() => setShownMode(null), delay)
+    return () => clearTimeout(timer)
+  }, [mode, shownMode])
   function open(next, event) {
     if (mode === next) return setMode(null)
     button.current = event.currentTarget
@@ -48,7 +54,7 @@ export function MessageActions({ actions, emojis, react }) {
     <button type="button" aria-label="Message actions" aria-expanded={mode === 'actions'} onClick={(event) => open('actions', event)}><Ellipsis size={18} /></button>
     {shownMode && createPortal(<div ref={popup} role="group" aria-label={shownMode === 'actions' ? 'Message actions' : 'Reactions'}
       className={'floating-message-menu ' + (shownMode === 'emoji' ? 'reaction-picker' : '')}
-      data-open={Boolean(mode)} inert={!mode} style={position}>
+      data-open={Boolean(mode)} aria-hidden={!mode} inert={!mode} style={position}>
       {shownMode === 'actions' ? actions.filter(Boolean).map(([label, Icon, run]) =>
         <button key={label} type="button" onClick={() => { setMode(null); button.current.focus(); run() }}><Icon size={16} />{label}</button>)
         : emojis.map((emoji) => <button key={emoji} type="button" aria-label={'React ' + emoji}
