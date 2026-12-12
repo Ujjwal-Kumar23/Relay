@@ -2,17 +2,17 @@ import { MenuDetails } from '../components/MenuDetails.jsx'
 import { useSelector } from 'react-redux'
 import { useCallRecording } from '../hooks/useCallRecording.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { CalendarDays, Mic, MicOff, MonitorUp, PhoneIncoming, PhoneOff, Users, Video, VideoOff } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { Mic, MicOff, MonitorUp, PhoneIncoming, PhoneOff, Users, Video, VideoOff } from 'lucide-react'
 import { api } from '../services/api.js'
 import { useLoad } from '../hooks/useLoad.js'
 import { useMeeting } from '../hooks/useMeeting.js'
 import { useEvent, useSocket } from '../context/realtime.jsx'
 import { useFeedback } from '../context/feedback.jsx'
-import { LoadState, Empty } from '../components/States.jsx'
-import { People } from '../components/People.jsx'
+import { LoadState } from '../components/States.jsx'
+import { canJoinMeeting, MeetingDashboard, meetingTime } from './MeetingDashboard.jsx'
 
-export const meetingTime = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+export { meetingTime }
 
 export function IncomingCall() {
   const [call, setCall] = useState(null)
@@ -30,9 +30,6 @@ export function IncomingCall() {
 
 export function Meetings() {
   const { meetingId } = useParams()
-  const navigate = useNavigate()
-  const act = useFeedback()
-  const [participants, setParticipants] = useState([])
   const list = useLoad(meetingId ? null : '/meetings')
   const detail = useLoad(meetingId ? '/meetings/' + meetingId : null)
   useEvent('meeting', (event) => {
@@ -44,29 +41,7 @@ export function Meetings() {
   if (meetingId) return <section className="page"><Link className="muted" to="/meetings">All meetings</Link><LoadState result={detail} />
     {detail.data && <MeetingDetail key={meetingId} meeting={detail.data} />}</section>
 
-  const upcoming = list.data?.filter((meeting) => !meeting.cancelled && new Date(meeting.endsAt) > new Date())
-  const history = list.data?.filter((meeting) => meeting.cancelled || new Date(meeting.endsAt) <= new Date())
-  return <section className="page">
-    <div className="line split"><h1>Meetings</h1><Link className="line" to="/calendar"><CalendarDays size={18} /> Schedule on calendar</Link></div>
-    <form className="card stack" onSubmit={async (event) => {
-      event.preventDefault()
-      const form = new FormData(event.currentTarget)
-      const response = await act(() => api.post('/meetings', { title: form.get('title'), video: form.get('video') === 'video', lobby: form.has('lobby'), participants }))
-      if (response) navigate('/meetings/' + response.data._id)
-    }}>
-      <h2>Start a call</h2>
-      <label>Title<input name="title" required maxLength={120} placeholder="Project check-in" /></label>
-      <label>Call type<select name="video"><option value="video">Video</option><option value="audio">Audio</option></select></label>
-      <label className="line"><input type="checkbox" name="lobby" /> Require organizer admission</label>
-      <People selected={participants} onChange={setParticipants} legend="Invite participants" />
-      <button className="primary" disabled={participants.length > 5}>Start call</button>
-    </form>
-    <LoadState result={list} />
-    <div className="stack"><h2>Upcoming</h2>{!upcoming?.length && !list.loading && <Empty title="No upcoming meetings" />}
-      {upcoming?.map((meeting) => <MeetingLink key={meeting._id} meeting={meeting} />)}</div>
-    <div className="stack"><h2>History</h2>{!history?.length && !list.loading && <Empty title="No past meetings" />}
-      {history?.map((meeting) => <MeetingLink key={meeting._id} meeting={meeting} />)}</div>
-  </section>
+  return <MeetingDashboard list={list} />
 }
 
 export function MeetingLink({ meeting }) {
@@ -79,8 +54,7 @@ function MeetingDetail({ meeting }) {
   const [active, setActive] = useState(false)
   const [ended, setEnded] = useState(false)
   const stop = useCallback((reason) => { setActive(false); setEnded(typeof reason === 'string' ? reason : 'You left the call.') }, [])
-  const available = !meeting.cancelled && new Date(meeting.endsAt) > new Date()
-    && new Date(meeting.startsAt).getTime() - 15 * 60_000 <= Date.now()
+  const available = canJoinMeeting(meeting)
   return <div className="stack">
     <header className="line split"><div><h1>{meeting.title}</h1><p className="muted">{meetingTime(meeting.startsAt)}</p></div>
       <button onClick={() => act(() => navigator.clipboard.writeText(new URL('/meetings/' + meeting._id, window.location.origin).href), 'Meeting link copied')}>Copy invitation link</button>
