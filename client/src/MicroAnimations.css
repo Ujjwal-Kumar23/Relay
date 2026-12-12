@@ -1,0 +1,82 @@
+.typing-bubble {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: .28rem;
+  margin: .4rem 0 .2rem;
+  padding: .62rem .74rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--glass-received);
+  color: var(--accent);
+}
+.typing-bubble i {
+  width: .32rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  animation: relay-typing 1.2s ease-in-out infinite;
+}
+.typing-bubble i:nth-child(2) { animation-delay: 150ms; }
+.typing-bubble i:nth-child(3) { animation-delay: 300ms; }
+@keyframes relay-typing {
+  0%, 55%, 100% { transform: translateY(0); opacity: .65; }
+  24% { transform: translateY(-4.5px); opacity: 1; }
+}
+
+.thread-header, .message-list { animation: relay-thread-in 180ms ease-out; }
+@keyframes relay-thread-in { from { opacity: .82; } to { opacity: 1; } }
+
+.composer-row { transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
+.composer-row .composer-send { transition: scale 160ms ease-out, background-color 160ms ease; }
+.composer-row .composer-send:enabled:active { scale: .92; transition-duration: 85ms; }
+.chat-unread-count { font-weight: 700; }
+
+.workspace .chat-row,
+.workspace :is(.rail a, .mobile-links a) {
+  transition: background-color 180ms ease, color 160ms ease, box-shadow 180ms ease, border-color 160ms ease;
+}
+.workspace :is(.topbar, .rail, .inbox-list, .thread-header, .composer, .message-main, .card, input, textarea, select) {
+  transition-property: background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
+}
+.workspace .rail { opacity: 1; }
+.workspace[data-rail-hidden="true"] .rail { opacity: 0; }
+.presence-dot.online { filter: drop-shadow(0 0 3px var(--accent)); }
+
+.priority-menu { transform: translateY(3px) scale(.97); transform-origin: bottom center; }
+@starting-style { .priority-menu[data-open="true"] { transform: translateY(3px) scale(.97); } }
+.floating-message-menu {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  scale: .97;
+  transform-origin: top right;
+  transition: opacity 140ms ease, scale 140ms ease, visibility 140ms;
+}
+.floating-message-menu[data-open="true"] { visibility: visible; pointer-events: auto; opacity: 1; scale: 1; }
+@starting-style { .floating-message-menu[data-open="true"] { opacity: 0; scale: .97; } }
+
+@supports selector(details::details-content) {
+  .workspace details.relay-menu::details-content {
+    transition: content-visibility 140ms allow-discrete;
+  }
+  .workspace details.relay-menu > :not(summary) {
+    animation: none;
+    opacity: 0;
+    scale: .98;
+    transform-origin: top right;
+    pointer-events: none;
+    transition: opacity 140ms ease, scale 140ms ease;
+  }
+  .workspace details.relay-menu[open] > :not(summary) { opacity: 1; scale: 1; pointer-events: auto; }
+}
+@supports not selector(details::details-content) {
+  .workspace details.relay-menu[open] > :not(summary) { animation: relay-menu-in 140ms ease-out; }
+  @keyframes relay-menu-in { from { opacity: 0; scale: .98; } to { opacity: 1; scale: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace details.relay-menu::details-content { transition: none; }
+  .composer-row .composer-send:enabled:active { scale: 1; }
+}

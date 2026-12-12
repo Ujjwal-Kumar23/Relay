@@ -1,6 +1,7 @@
 import { MenuDetails } from '../components/MenuDetails.jsx'
 import { NotificationBanner } from '../components/NotificationSettings.jsx'
-import { badgeText, useUnread } from '../hooks/useUnread.js'
+import { useUnread } from '../hooks/useUnread.js'
+import { UnreadBadge } from '../components/UnreadBadge.jsx'
 import { WorkspaceError } from '../components/WorkspaceError.jsx'
 import { useNotificationSound } from '../hooks/useNotificationSound.js'
 import { useLoad } from '../hooks/useLoad.js'
@@ -49,8 +50,7 @@ export function Workspace() {
   const connection = useConnection()
   const unread = useUnread()
   const activity = useLoad('/activity/unread')
-  useEvent('activity', activity.reload)
-  useEvent('connect', activity.reload)
+  useEvent('activity', activity.scheduleReload)
   const counts = { Chat: unread?.chat, Teams: unread?.teams, Activity: activity.data?.unread }
   const nav = user.role === 'admin' ? [...destinations, ['/admin', 'Admin', Shield]] : destinations
 
@@ -60,7 +60,7 @@ export function Workspace() {
       className={({ isActive }) => isActive || (label === 'Chat' && location.pathname.startsWith('/chat/')) ? 'active' : undefined}
       aria-label={label} aria-description={counts[label] > 0 ? counts[label] + ' unread' : undefined}
       onClick={mobile ? (event) => { event.currentTarget.closest('details').open = false } : undefined}>
-      <Icon size={20} />{label}{counts[label] > 0 && <span className="rail-count" aria-hidden="true">{badgeText(counts[label])}</span>}
+      <Icon size={20} />{label}<UnreadBadge className="rail-count" aria-hidden="true" count={counts[label]} />
     </NavLink>)}
   </nav>
   const menuCount = (unread?.total || 0) + (activity.data?.unread || 0)
@@ -83,7 +83,7 @@ export function Workspace() {
     <header className="topbar">
       <MenuDetails className="mobile-navigation">
         <summary aria-label="Open navigation" aria-description={menuCount ? menuCount + ' unread' : undefined}>
-          <Menu size={21} />{menuCount > 0 && <span className="rail-count" aria-hidden="true">{badgeText(menuCount)}</span>}
+          <Menu size={21} /><UnreadBadge className="rail-count" aria-hidden="true" count={menuCount} />
         </summary>
         {navigation(true)}
       </MenuDetails>
@@ -92,7 +92,7 @@ export function Workspace() {
         <button type="button" className="rail-toggle" aria-controls="workspace-rail" aria-expanded={!railHidden}
           aria-label={railHidden ? 'Show navigation' : 'Hide navigation'} title={railHidden ? 'Show navigation' : 'Hide navigation'} onClick={toggleRail}>
           {railHidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-          {railHidden && menuCount > 0 && <span className="rail-count" aria-hidden="true">{badgeText(menuCount)}</span>}
+          {railHidden && <UnreadBadge className="rail-count" aria-hidden="true" count={menuCount} />}
         </button>
       </div>
       <form className="search" role="search" onSubmit={(event) => {

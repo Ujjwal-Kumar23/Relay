@@ -7,11 +7,13 @@ export function MessageActions({ actions, emojis, react }) {
   const button = useRef(null)
   const popup = useRef(null)
   const [mode, setMode] = useState(null)
+  const [shownMode, setShownMode] = useState(null)
   const [position, setPosition] = useState({})
   useDismissibleMenu({ open: mode, trigger: button, panel: popup, dismiss: () => setMode(null) })
   function open(next, event) {
     if (mode === next) return setMode(null)
     button.current = event.currentTarget
+    setShownMode(next)
     setMode(next)
   }
   function selectReaction(emoji, event) {
@@ -44,9 +46,10 @@ export function MessageActions({ actions, emojis, react }) {
       <button key={emoji} type="button" aria-label={'React ' + emoji} onClick={(event) => selectReaction(emoji, event)}>{emoji}</button>)}</div>
     <button type="button" aria-label="Choose reaction" aria-expanded={mode === 'emoji'} onClick={(event) => open('emoji', event)}><SmilePlus size={16} /></button>
     <button type="button" aria-label="Message actions" aria-expanded={mode === 'actions'} onClick={(event) => open('actions', event)}><Ellipsis size={18} /></button>
-    {mode && createPortal(<div ref={popup} role="group" aria-label={mode === 'actions' ? 'Message actions' : 'Reactions'}
-      className={'floating-message-menu ' + (mode === 'emoji' ? 'reaction-picker' : '')} style={position}>
-      {mode === 'actions' ? actions.filter(Boolean).map(([label, Icon, run]) =>
+    {shownMode && createPortal(<div ref={popup} role="group" aria-label={shownMode === 'actions' ? 'Message actions' : 'Reactions'}
+      className={'floating-message-menu ' + (shownMode === 'emoji' ? 'reaction-picker' : '')}
+      data-open={Boolean(mode)} inert={!mode} style={position}>
+      {shownMode === 'actions' ? actions.filter(Boolean).map(([label, Icon, run]) =>
         <button key={label} type="button" onClick={() => { setMode(null); button.current.focus(); run() }}><Icon size={16} />{label}</button>)
         : emojis.map((emoji) => <button key={emoji} type="button" aria-label={'React ' + emoji}
           onClick={(event) => selectReaction(emoji, event)}>{emoji}</button>)}

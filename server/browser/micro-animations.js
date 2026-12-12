@@ -1,0 +1,140 @@
+import { deepEqual, equal, ok } from 'node:assert/strict'
+import { once } from 'node:events'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+import { chromium } from 'playwright-core'
+import { io } from 'socket.io-client'
+import { fixture } from '../test-support/fixture.js'
+
+test('typing and micro-animations respect the conversation, theme, viewport, and motion preference', { timeout: 100_000 }, async (context) => {
+  const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
+  const { base, call } = await fixture(context, { frontend })
+  async function request(path, method, token, body, status = 201) {
+    const response = await call(path, { method, token, body })
+    equal(response.status, status, path)
+    return status === 204 ? null : response.json()
+  }
+  async function register(name, theme) {
+    const account = await request('/auth/register', 'POST', null, {
+      name, password: 'browser-only-password', email: name.toLowerCase() + '@example.test',
+    })
+    await request('/auth/me', 'PATCH', account.token, { theme, onboarded: true }, 200)
+    return account
+  }
+  const [alex, blake, casey] = await Promise.all([register('Alex', 'light'), register('Blake', 'dark'), register('Casey', 'light')])
+  const direct = await request('/conversations', 'POST', alex.token, { members: [blake.user.id] })
+  const group = await request('/conversations', 'POST', alex.token, { title: 'Planning', members: [blake.user.id, casey.user.id] })
+  const team = await request('/teams', 'POST', alex.token, { name: 'Engineering', members: [blake.user.id] })
+  const { channels } = await request('/teams/' + team._id, 'GET', alex.token, undefined, 200)
+  const channel = channels[0].conversation
+  const independent = await request('/channels', 'POST', alex.token, { title: 'Project Sync', members: [blake.user.id] })
+  const post = (id, body) => request('/conversations/' + id + '/messages', 'POST', blake.token, { body })
+  await post(direct._id, 'Previously loaded')
+
+  const browser = await chromium.launch(process.env.RELAY_TEST_BROWSER
+    ? { executablePath: process.env.RELAY_TEST_BROWSER } : { channel: 'msedge' })
+  const sockets = [blake, casey].map(({ token }) => io(base, { auth: { token } }))
+  context.after(async () => { sockets.forEach((socket) => socket.close()); await browser.close() })
+  const [sender, third] = sockets
+  await Promise.all(sockets.map((socket) => once(socket, 'connect')))
+
+  async function pageFor(account, mobile = false) {
+    const page = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      isMobile: mobile, hasTouch: mobile,
+    })
+    await page.addInitScript((token) => {
+      sessionStorage.setItem('relay.session', token)
+      window.motionCalls = []
+      const animate = Element.prototype.animate
+      Element.prototype.animate = function (frames, options) {
+        if (this.matches('.message, .pill, .rail-count, .reaction-badge')) {
+          window.motionCalls.push({ id: this.dataset.messageId, className: this.className, frames, options })
+        }
+        return animate.call(this, frames, options)
+      }
+    }, account.token)
+    return page
+  }
+  const desktop = await pageFor(alex)
+  const mobile = await pageFor(blake, true)
+  const open = async (page, id) => {
+    await page.goto(base + '/chat/' + id)
+    await page.getByRole('heading', { level: 2 }).first().waitFor()
+    await page.locator('.thread-identity .thread-name').waitFor()
+  }
+  const dots = (page) => page.locator('.typing-bubble')
+  const status = (page) => page.locator('.chat-presence')
+  await Promise.all([open(desktop, direct._id), open(mobile, direct._id)])
+  await desktop.getByText('Previously loaded', { exact: true }).waitFor()
+  await status(desktop).getByText('Online', { exact: true }).waitFor()
+  equal(await desktop.locator('.workspace').getAttribute('data-theme'), 'light')
+  equal(await mobile.locator('.workspace').getAttribute('data-theme'), 'dark')
+  equal(await desktop.evaluate(() => window.motionCalls.filter(({ id }) => id).length), 0)
+
+  const editor = mobile.getByLabel('Message', { exact: true })
+  await editor.fill('A draft')
+  await dots(desktop).waitFor()
+  await status(desktop).getByText('Typing...', { exact: true }).waitFor()
+  equal(await dots(desktop).count(), 1)
+  equal(await dots(mobile).count(), 0)
+  deepEqual(await dots(desktop).locator('i').evaluateAll((elements) => elements.map((element) =>
+    [getComputedStyle(element).animationDuration, getComputedStyle(element).animationDelay])), [
+    ['1.2s', '0s'], ['1.2s', '0.15s'], ['1.2s', '0.3s'],
+  ])
+  await editor.fill('')
+  await dots(desktop).waitFor({ state: 'detached', timeout: 1500 })
+  await status(desktop).getByText('Online', { exact: true }).waitFor()
+
+  sender.emit('typing', direct._id)
+  await dots(desktop).waitFor()
+  await dots(desktop).waitFor({ state: 'detached', timeout: 3500 })
+  sender.emit('typing', direct._id)
+  await dots(desktop).waitFor()
+  const received = await post(direct._id, 'Just arrived')
+  await dots(desktop).waitFor({ state: 'detached', timeout: 1500 })
+  await desktop.getByText('Just arrived', { exact: true }).waitFor()
+  await desktop.waitForFunction((messageId) => window.motionCalls.some(({ id, options }) =>
+    id === messageId && options.duration === 240), received._id)
+  equal(await desktop.evaluate((messageId) => window.motionCalls.filter(({ id }) => id === messageId).length, received._id), 1)
+
+  const message = desktop.locator('[data-message-id="' + received._id + '"]')
+  await message.hover()
+  await message.getByRole('button', { name: 'Choose reaction' }).click()
+  const reactions = desktop.getByRole('group', { name: 'Reactions' })
+  await reactions.getByRole('button', { name: 'React 👍' }).click()
+  await reactions.waitFor({ state: 'hidden' })
+  await message.getByRole('button', { name: /View reactions/ }).waitFor()
+  await desktop.waitForFunction(() => window.motionCalls.some(({ className }) => className === 'reaction-badge'))
+
+  await desktop.emulateMedia({ reducedMotion: 'reduce' })
+  await mobile.getByLabel('Message', { exact: true }).fill('Another draft')
+  await dots(desktop).waitFor()
+  equal(await dots(desktop).locator('i').first().evaluate((element) => getComputedStyle(element).animationName), 'none')
+  await mobile.getByRole('link', { name: 'All conversations', exact: true }).click()
+  await dots(desktop).waitFor({ state: 'detached', timeout: 1500 })
+
+  await open(desktop, group._id)
+  await desktop.getByRole('heading', { name: 'Planning' }).waitFor()
+  sender.emit('typing', group._id)
+  third.emit('typing', group._id)
+  await status(desktop).getByText('Blake and Casey are typing...').or(status(desktop).getByText('Casey and Blake are typing...')).waitFor()
+  equal(await dots(desktop).count(), 1)
+  sender.close()
+  await status(desktop).getByText('Casey is typing...', { exact: true }).waitFor()
+  third.emit('typing:stop')
+  await dots(desktop).waitFor({ state: 'detached' })
+  sender.connect()
+  await once(sender, 'connect')
+  for (const id of [channel, independent._id]) {
+    await open(desktop, id)
+    await desktop.locator('.channel-team-link').waitFor()
+    sender.emit('typing', id)
+    await status(desktop).getByText('Blake is typing...', { exact: true }).waitFor()
+    sender.emit('typing:stop')
+    await dots(desktop).waitFor({ state: 'detached' })
+    sender.disconnect().connect()
+    await once(sender, 'connect')
+  }
+  ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})

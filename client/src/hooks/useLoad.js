@@ -1,11 +1,23 @@
 import { useEvent } from '../context/realtime.jsx'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../services/api.js'
 
 export function useLoad(path) {
   const [result, setResult] = useState({})
   const [version, setVersion] = useState(0)
-  const reload = useCallback(() => setVersion((value) => value + 1), [])
+  const timer = useRef(null)
+  const reload = useCallback(() => {
+    clearTimeout(timer.current)
+    timer.current = null
+    setVersion((value) => value + 1)
+  }, [])
+  const scheduleReload = useCallback(() => {
+    if (timer.current === null) timer.current = setTimeout(reload, 150)
+  }, [reload])
+  useEffect(() => () => {
+    clearTimeout(timer.current)
+    timer.current = null
+  }, [path])
 
   useEffect(() => {
     if (!path) return
@@ -33,5 +45,5 @@ export function useLoad(path) {
     if (path && /^\/(files|search)(?:\?|$)/.test(path) && (event.removed || event.clearedAt)) reload()
   })
 
-  return { ...(result.path === path && result), loading: Boolean(path && (result.path !== path || result.version !== version)), reload }
+  return { ...(result.path === path && result), loading: Boolean(path && (result.path !== path || result.version !== version)), reload, scheduleReload }
 }

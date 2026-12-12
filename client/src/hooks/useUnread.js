@@ -6,11 +6,10 @@ export const badgeText = (count) => count > 99 ? '99+' : String(count)
 
 export function useUnread() {
   const unread = useLoad('/conversations/unread')
-  useEvent('message', (event) => { if (event.unreadChanged !== false) unread.reload() })
-  useEvent('read', unread.reload)
+  useEvent('message', (event) => { if (event.unreadChanged !== false) unread.scheduleReload() })
+  useEvent('read', (event) => { if (event.user) unread.scheduleReload() })
   useEvent('team', unread.reload)
   useEvent('conversation', unread.reload)
-  useEvent('connect', unread.reload)
   const count = unread.data?.total || 0
   useEffect(() => {
     const icon = document.getElementById('relay-favicon')

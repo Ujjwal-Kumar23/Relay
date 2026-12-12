@@ -48,6 +48,14 @@ async function waitForVideo(page, label, width) {
 
 test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', { timeout: 210_000 }, async (context) => {
   const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url))
+  const rateLimited = []
+  const requests = new Map()
+  context.after(() => {
+    if (rateLimited.length) {
+      context.diagnostic(JSON.stringify([...requests].sort((first, second) => second[1] - first[1]).slice(0, 12)))
+      context.diagnostic('Workspace rate limits: ' + rateLimited.join(', '))
+    }
+  })
   const inbox = process.env.RELAY_TEST_MAILPIT
   let origin
   let resetLink
@@ -149,7 +157,10 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('response', (response) => {
       const path = new URL(response.url()).pathname
-      if (path.startsWith('/api/') && response.status() >= 429) context.diagnostic(path + ' returned ' + response.status())
+      if (!path.startsWith('/api/')) return
+      const request = response.request().method() + ' ' + path.replace(/\/[a-f\d]{24}(?=\/|$)/gi, '/:id')
+      requests.set(request, (requests.get(request) ?? 0) + 1)
+      if (response.status() === 429) rateLimited.push(request + ' (' + (response.headers()['ratelimit'] || 'no rate-limit header') + ')')
     })
   }
   await alex.goto(base + '/teams')
@@ -636,5 +647,6 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
     await alex.getByRole('button', { name: 'Choose a new password' }).click()
     await alex.waitForURL('**/login')
   }
+  equal(rateLimited.length, 0, 'Workspace requests must stay within the API rate limits')
   ok(errors.length === 0, errors.join('\n'))
 })

@@ -5,7 +5,7 @@ import { useDismissibleMenu } from '../hooks/useDismissibleMenu.js'
 import { GroupDetails, MessageReceipts, Panel } from '../components/ConversationDetails.jsx'
 import { MessageActions } from '../components/MessageActions.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
-import { badgeText } from '../hooks/useUnread.js'
+import { UnreadBadge } from '../components/UnreadBadge.jsx'
 import { RichMessage } from '../components/RichMessage.jsx'
 import { VoiceButton } from '../components/VoiceButton.jsx'
 import { ChatMenu, ConversationPreferences } from '../components/ChatMenu.jsx'
@@ -60,7 +60,6 @@ export function Chat() {
   const summary = list.find((item) => item._id === conversationId)
   const current = detail.data ? { ...summary, ...detail.data, unread: summary?.unread } : summary
   const matched = list.filter((item) => conversationTitle(item, user.id).toLowerCase().includes(search.trim().toLowerCase()))
-  useEvent('connect', conversations.reload)
   useEvent('conversation', (event) => {
     conversations.reload()
     detail.reload()
@@ -70,10 +69,10 @@ export function Chat() {
     conversations.reload()
     if (detail.data?.team?._id === event.id) detail.reload()
   })
-  useEvent('message', conversations.reload)
+  useEvent('message', conversations.scheduleReload)
   useEvent('read', (event) => {
-    conversations.reload()
-    if (event.id === conversationId) detail.reload()
+    if (event.user === user.id) conversations.scheduleReload()
+    if (event.id === conversationId) detail.scheduleReload()
   })
 
   return <div className={'inbox' + (conversationId ? ' inbox-selected' : '')}>
@@ -107,7 +106,7 @@ export function Chat() {
             : <Avatar user={item.members.find((member) => member?._id !== user.id)} presence={item.kind === 'direct'} />}
           <span className="conversation-copy"><span>{conversationTitle(item, user.id)}</span>
             {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{([a-f\d]{24}|all)\}/gi, (_, token) => token.toLowerCase() === 'all' ? '@all' : '@member') : 'Attachment'}</small>}</span>
-          {item.latest && <time dateTime={item.latest.createdAt}>{new Date(item.latest.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>}{item.pinned && <Pin size={14} aria-label="Pinned chat" />}{item.unread > 0 && <strong className="pill" aria-label={item.unread + ' unread'}>{badgeText(item.unread)}</strong>}
+          {item.latest && <time dateTime={item.latest.createdAt}>{new Date(item.latest.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>}{item.pinned && <Pin size={14} aria-label="Pinned chat" />}<UnreadBadge className="pill chat-unread-count" aria-label={item.unread + ' unread'} count={item.unread} />
         </Link><ChatMenu conversation={item} reload={conversations.reload}
           onMembers={item.kind === 'group' ? () => navigate('/chat/' + item._id, { state: { members: true } }) : undefined} /></div>)}
       </div>
@@ -201,6 +200,7 @@ function Thread({ id, current, user, refresh }) {
   const [typing, setTyping] = useState({})
   const typingTimers = useRef(new Map())
   const typingSent = useRef(0)
+  const arrivals = useRef(new Set())
   const [priority, setPriority] = useState('normal')
   const [pinnedOnly, setPinnedOnly] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -231,22 +231,26 @@ function Thread({ id, current, user, refresh }) {
     ...partner, avatar: partner.avatar || '/auth/avatars/' + encodeURIComponent(partner._id),
   }
   const online = usePresence(partner?._id)
-  const typist = Object.values(typing).at(-1)
-  const typingName = current?.members.find((member) => member?._id === typist)?.name || 'Someone'
+  const typists = [...new Set(Object.values(typing))]
+  const typingNames = typists.map((id) => current?.members.find((member) => member?._id === id)?.name || 'Someone')
+  const typingLabel = partner ? 'Typing...' : typingNames.length === 1 ? typingNames[0] + ' is typing...' :
+    new Intl.ListFormat('en').format(typingNames.slice(0, 2)) +
+    (typingNames.length > 2 ? ' and ' + (typingNames.length - 2) + ' more' : '') + ' are typing...'
 
   function clearTyping(source) {
     clearTimeout(typingTimers.current.get(source))
     typingTimers.current.delete(source)
     setTyping((previous) => {
+      if (!Object.hasOwn(previous, source)) return previous
       const next = { ...previous }
       delete next[source]
       return next
     })
   }
 
-  useEvent('connect', result.reload)
   useEvent('message', (payload) => {
     if (payload.id !== id) return
+    if (payload.message && !byId.has(payload.message)) markArrival(payload.message)
     result.reload()
     if (payload.author) for (const [source, member] of Object.entries(typing)) if (member === payload.author) clearTyping(source)
   })
@@ -255,8 +259,8 @@ function Thread({ id, current, user, refresh }) {
     const source = payload.source || payload.user
     clearTimeout(typingTimers.current.get(source))
     if (payload.active === false) return clearTyping(source)
-    setTyping((previous) => ({ ...previous, [source]: payload.user }))
-    typingTimers.current.set(source, setTimeout(() => clearTyping(source), 2100))
+    setTyping((previous) => previous[source] === payload.user ? previous : { ...previous, [source]: payload.user })
+    typingTimers.current.set(source, setTimeout(() => clearTyping(source), 2500))
   })
   useEvent('disconnect', () => {
     for (const timer of typingTimers.current.values()) clearTimeout(timer)
@@ -281,7 +285,26 @@ function Thread({ id, current, user, refresh }) {
     }
   }
 
+  function markArrival(messageId) {
+    if (arrivals.current.size >= 50) arrivals.current.delete(arrivals.current.values().next().value)
+    arrivals.current.add(messageId)
+  }
+
+  useLayoutEffect(() => {
+    if (!arrivals.current.size) return
+    for (const message of messages) {
+      if (!arrivals.current.delete(message._id)) continue
+      const element = scroller.current?.querySelector('[data-message-id="' + message._id + '"]')
+      if (!element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) continue
+      element.animate([
+        { opacity: 0, transform: 'translateY(6px) scale(.97)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+      ], { duration: 240, easing: 'cubic-bezier(.2,.7,.3,1)' })
+    }
+  }, [messages])
+
   const readAt = current?.reads?.[user.id]
+  const lastAt = messages.at(-1)?.createdAt
   const conversationReady = Boolean(current)
   useEffect(() => {
     const input = editor.current
@@ -324,20 +347,22 @@ function Thread({ id, current, user, refresh }) {
       (!readAt || message.createdAt > readAt))?._id)
   }, [current, readAt, recent, user.id])
 
-  useEffect(() => {
-    if (last && atBottom && !pinnedOnly && !searchOpen) {
+  const showTyping = typingNames.length > 0 && !pinnedOnly && !searchOpen
+  useLayoutEffect(() => {
+    if ((last || showTyping) && atBottom && !pinnedOnly && !searchOpen) {
       scroller.current.scrollTop = scroller.current.scrollHeight
     }
-  }, [atBottom, last, pinnedOnly, searchOpen])
+  }, [atBottom, last, pinnedOnly, searchOpen, showTyping])
 
   useEffect(() => {
-    if (!last || !conversationReady || !atBottom || !readingWindow || pinnedOnly || searchOpen ||
+    if (!last || !conversationReady || (readAt && lastAt && Date.parse(readAt) >= Date.parse(lastAt)) ||
+      !atBottom || !readingWindow || pinnedOnly || searchOpen ||
       read.current === last || !document.hasFocus() || document.visibilityState !== 'visible') return
     const controller = new AbortController()
     api.put('/conversations/' + id + '/read', { message: last }, { signal: controller.signal })
       .then(() => { read.current = last }).catch(() => {})
     return () => controller.abort()
-  }, [id, last, conversationReady, atBottom, readingWindow, pinnedOnly, searchOpen, result.version])
+  }, [id, last, lastAt, readAt, conversationReady, atBottom, readingWindow, pinnedOnly, searchOpen, result.version])
 
   async function modify(message, fields) {
     const response = await act(() => api.patch('/conversations/' + id + '/messages/' + message._id, fields))
@@ -354,6 +379,7 @@ function Thread({ id, current, user, refresh }) {
       await act(() => Promise.reject(new Error("Shorten the message before sending.")))
       return
     }
+    sendTyping('')
     setSending(true)
     try {
       if (edit) {
@@ -376,9 +402,9 @@ function Thread({ id, current, user, refresh }) {
           return api.post('/conversations/' + id + '/messages', { body: wireBody, replyTo: reply?._id, priority, attachments })
         })
         if (!sent) return
+        if (sent.data?._id && !byId.has(sent.data._id)) markArrival(sent.data._id)
         setFiles([])
       }
-      sendTyping('')
       mentions.load('')
       setReply(null)
       setEdit(null)
@@ -419,13 +445,13 @@ function Thread({ id, current, user, refresh }) {
         {team && <Link className="channel-team-link" to={'/teams/' + team._id}>{team.name}</Link>}
         {independent && <Link className="channel-team-link" to="/teams#your-channels">Your Channels</Link>}
         <h2>{group ? <button className="group-title" type="button" onClick={viewMembers}>{title}</button> : title}</h2>
-        {team && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
+        {team && !typingNames.length && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
           {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}</button>}
-        {independent && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
+        {independent && !typingNames.length && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
           {current.members.length} {current.members.length === 1 ? 'member' : 'members'}</button>}
-        {group && !typist && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
-        {(partner || typist) && <p className="muted chat-presence" role="status" title={partner?.status}>
-          {typist ? <>{partner ? 'Typing' : typingName + ' is typing'}<span className="typing-dots" aria-hidden="true"><i /><i /><i /></span><span className="sr-only">...</span></>
+        {group && !typingNames.length && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
+        {(partner || typingNames.length > 0) && <p className="muted chat-presence" role="status" title={partner?.status}>
+          {typingNames.length ? typingLabel
             : <>{online !== null && <span aria-hidden="true" className={'presence-dot' + (online ? ' online' : '')} />}
               {online === null ? 'Connecting' : online ? 'Online' : 'Offline'}
               {online && partner?.status !== 'Available' && ' · ' + partner.status}
@@ -519,7 +545,7 @@ function Thread({ id, current, user, refresh }) {
         return <div key={message._id}>
           {dayChanged && <div className="thread-divider">{dateLabel(message.createdAt)}</div>}
           {message._id === firstUnread && <div className="thread-divider unread-divider">Unread messages</div>}
-          <article className={'message ' + (own ? 'sent-message' : 'received-message') + (grouped ? ' grouped-message' : '')}
+          <article data-message-id={message._id} className={'message ' + (own ? 'sent-message' : 'received-message') + (grouped ? ' grouped-message' : '')}
             tabIndex={-1} data-reaction-dismissed={reactionDismissed || undefined}
             onPointerDown={(event) => { if (event.pointerType !== 'mouse') restoreReactionTools() }}
             onFocus={(event) => {
@@ -553,6 +579,7 @@ function Thread({ id, current, user, refresh }) {
           </div>
         </article></div>
       })}
+      {showTyping && <div className="typing-bubble" aria-hidden="true"><i /><i /><i /></div>}
     </div>
     {!atBottom && !pinnedOnly && <button className="jump-bottom" type="button" onClick={() => setAtBottom(true)}><ArrowDown size={16} /> Latest messages</button>}
     <form className={'composer stack' + (dragging ? ' dropping' : '')} onSubmit={submit}
