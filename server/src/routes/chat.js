@@ -422,7 +422,7 @@ function validateMentions(body, audience) {
 }
 
 function publishNew(events, req, audience, message) {
-  events.publish(audience, 'message', { id: req.conversation.id, author: req.user.id })
+  events.publish(audience, 'message', { id: req.conversation.id, author: req.user.id, message: message.id })
   const recipients = audience.filter((user) => !same(user, req.user.id) && !req.conversation.mutedBy.some((id) => same(id, user)))
   const mentions = scanMentions(message.body)
   const mentioned = (user) => mentions.all || mentions.people.has(String(user))

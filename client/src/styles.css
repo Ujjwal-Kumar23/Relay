@@ -376,11 +376,6 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 .presence-avatar { display: inline-flex; flex: none; position: relative; }
 .presence-avatar .presence-dot { position: absolute; bottom: 0; right: 0; width: .68rem; height: .68rem; margin: 0; box-shadow: 0 0 0 2px var(--surface); }
 .chat-presence { min-height: 1em; }
-.typing-dots { display: inline-flex; gap: .15em; margin-left: .3em; vertical-align: middle; }
-.typing-dots i { width: .22em; height: .22em; border-radius: 100%; background: currentColor; animation: typing-dot .95s ease-in-out infinite alternate; }
-.typing-dots i:nth-child(2) { animation-delay: .1s; }
-.typing-dots i:nth-child(3) { animation-delay: .2s; }
-@keyframes typing-dot { to { opacity: .35; transform: translateY(-.2em); } }
 .notification-banner { grid-column: 1 / -1; display: flex; align-items: center; gap: .65rem; min-height: 42px; padding: .25rem clamp(.5rem, 2vw, 1.5rem); background: #123e31; color: #e0f7eb; font-size: .8rem; }
 .notification-banner > svg { flex: none; color: #9be6c5; }
 .notification-banner p { flex: 1; min-width: 0; margin: 0; }

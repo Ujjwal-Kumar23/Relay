@@ -55,9 +55,11 @@ export function createRealtime({ auth, origin }) {
         meetings.register(socket)
         let lastTyping = 0
         let typing = null
+        let typingTimeout
         let sequence = 0
         const stopTyping = () => {
           sequence++
+          clearTimeout(typingTimeout)
           if (!typing) return
           events.publish(typing.audience, 'typing', { id: typing.id, user, source: socket.id, active: false })
           typing = null
@@ -69,11 +71,13 @@ export function createRealtime({ auth, origin }) {
           const request = ++sequence
           try {
             const conversation = await conversationAccess(conversationId, user)
-            const audience = await conversationAudience(conversation)
+            const audience = (await conversationAudience(conversation)).filter((member) => String(member) !== user)
             if (!socket.connected || request !== sequence) return
             if (typing?.id && typing.id !== conversation.id) stopTyping()
+            clearTimeout(typingTimeout)
             typing = { audience, id: conversation.id }
             events.publish(audience, 'typing', { id: conversation.id, user, source: socket.id, active: true })
+            typingTimeout = setTimeout(stopTyping, 2200)
           } catch { /* Ignore inaccessible conversations. */ }
         })
         socket.on('disconnect', () => {
