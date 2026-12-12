@@ -100,7 +100,8 @@ export function chatRoutes(events) {
         team: { _id: team.id, name: team.name, memberCount: team.members.length }, ...broadcastPermissions(req.conversation, req.user.id, team),
       }, req.user._id))
     }
-    await req.conversation.populate('members', cardFields)
+    const fields = req.conversation.kind === 'direct' ? cardFields + ' lastSeenAt' : cardFields
+    await req.conversation.populate('members', fields)
     res.json(summary({ ...req.conversation.toJSON(), ...broadcastPermissions(req.conversation, req.user.id) }, req.user._id))
   })
 

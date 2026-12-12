@@ -2,6 +2,7 @@ import { meetingSignaling } from './meetings.js'
 import { Server } from 'socket.io'
 import { conversationAccess, conversationAudience } from '../services/access.js'
 import { id } from '../middleware/http.js'
+import { User } from '../models/index.js'
 
 const room = (user) => 'user:' + user
 
@@ -9,6 +10,7 @@ export function createRealtime({ auth, origin }) {
   let io
   let meetings
   const presence = new Map()
+  const pendingLastSeen = new Map()
   const events = {
     online: (user) => presence.has(String(user)),
     publish(users, event, payload) {
@@ -41,6 +43,7 @@ export function createRealtime({ auth, origin }) {
         socket.join([room(user), 'session:' + socket.data.session])
         const count = presence.get(user) ?? 0
         presence.set(user, count + 1)
+        pendingLastSeen.delete(user)
         socket.emit('presence:snapshot', [...presence.keys()])
         if (count === 0) io.emit('presence', { user, online: true })
         const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.expiresAt - Date.now()))
@@ -80,14 +83,25 @@ export function createRealtime({ auth, origin }) {
             typingTimeout = setTimeout(stopTyping, 2200)
           } catch { /* Ignore inaccessible conversations. */ }
         })
-        socket.on('disconnect', () => {
+        socket.on('disconnect', async () => {
           clearTimeout(expiry)
           stopTyping()
           const remaining = (presence.get(user) ?? 1) - 1
           if (remaining) presence.set(user, remaining)
           else {
             presence.delete(user)
-            io.emit('presence', { user, online: false })
+            const lastSeenAt = new Date()
+            pendingLastSeen.set(user, lastSeenAt)
+            try {
+              await User.updateOne({ _id: user }, { $max: { lastSeenAt } }, { timestamps: false })
+            } catch (error) {
+              console.error('Last seen update failed:', error.code ?? error.name)
+            }
+            // Reconnection may have made this account online while MongoDB was writing.
+            if (pendingLastSeen.get(user) === lastSeenAt) {
+              pendingLastSeen.delete(user)
+              io.emit('presence', { user, online: false })
+            }
           }
         })
       })

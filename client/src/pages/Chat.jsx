@@ -6,6 +6,7 @@ import { GroupDetails, MessageReceipts, Panel } from '../components/Conversation
 import { MessageActions } from '../components/MessageActions.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
 import { UnreadBadge } from '../components/UnreadBadge.jsx'
+import { LastSeen } from '../components/LastSeen.jsx'
 import { RichMessage } from '../components/RichMessage.jsx'
 import { VoiceButton } from '../components/VoiceButton.jsx'
 import { ChatMenu, ConversationPreferences } from '../components/ChatMenu.jsx'
@@ -59,6 +60,7 @@ export function Chat() {
   const list = conversations.data || []
   const summary = list.find((item) => item._id === conversationId)
   const current = detail.data ? { ...summary, ...detail.data, unread: summary?.unread } : summary
+  const partnerId = current?.kind === 'direct' && current.members.find((member) => member?._id !== user.id)?._id
   const matched = list.filter((item) => conversationTitle(item, user.id).toLowerCase().includes(search.trim().toLowerCase()))
   useEvent('conversation', (event) => {
     conversations.reload()
@@ -73,6 +75,9 @@ export function Chat() {
   useEvent('read', (event) => {
     if (event.user === user.id) conversations.scheduleReload()
     if (event.id === conversationId) detail.scheduleReload()
+  })
+  useEvent('presence', (event) => {
+    if (!event.online && event.user === partnerId) detail.scheduleReload()
   })
 
   return <div className={'inbox' + (conversationId ? ' inbox-selected' : '')}>
@@ -456,7 +461,9 @@ function Thread({ id, current, user, refresh }) {
             {partner.status !== 'Available' && ' · ' + partner.status}
             {partner.statusMessage && ' · ' + partner.statusMessage}
           </span>
-        </p>}</div></div>
+        </p>}
+        {partner && online === false && partner.lastSeenAt && <LastSeen at={partner.lastSeenAt} />}
+        </div></div>
       <div className="line desktop-thread-actions">{channelCall && <Link className="channel-join" to={'/meetings/' + channelCall._id}>Join call</Link>}
       {current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={() => call(video)}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}
       <button type="button" aria-pressed={searchOpen} aria-label="Search conversation" onClick={() => setSearchOpen(!searchOpen)}><Search size={18} /></button>{current && <ChatMenu conversation={current} reload={refresh} onMembers={viewMembers} onClear={clear} />}<button type="button" aria-pressed={pinnedOnly} onClick={() => setPinnedOnly(!pinnedOnly)}>{pinnedOnly ? 'All messages' : 'Pinned'}</button></div>

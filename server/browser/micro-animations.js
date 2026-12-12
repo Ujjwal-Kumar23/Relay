@@ -219,7 +219,8 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   await mobile.close()
   sender.disconnect()
   await Promise.all(observers.map(async (page) => {
-    await status(page).waitFor({ state: 'detached' })
+    await status(page).getByText(/^Last seen today at \d{1,2}:\d{2} [AP]M$/).waitFor()
+    equal(await status(page).locator('.presence-dot').count(), 0)
     await page.locator('.thread-header').getByRole('heading', { name: 'Blake', exact: true }).waitFor()
   }))
   sender.connect()

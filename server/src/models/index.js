@@ -17,6 +17,7 @@ export const User = model('User', {
   disabled: { type: Boolean, default: false }, avatar: String, avatarData: { type: Buffer, select: false }, avatarMime: { type: String, select: false },
   status: { type: String, enum: ['Available', 'Busy', 'Away', 'Do Not Disturb'], default: 'Available' },
   statusMessage: { type: String, maxlength: 120, default: '' }, department: ref('Department', false),
+  lastSeenAt: { type: Date, select: false },
   onboarded: { type: Boolean, default: false }, sound: { type: String, enum: ['off', 'soft', 'chime'], default: 'off' },
   theme: { type: String, enum: ['light', 'dark'], default: 'light' },
   notifications: { type: Boolean, default: true },

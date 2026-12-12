@@ -642,7 +642,7 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await jordan.locator('.message-list').getByText('New history after clear', { exact: true }).waitFor()
   equal(await jordan.locator('.message-list article.message').count(), 1)
   await mobile.close()
-  await alex.locator('.thread-header .chat-presence').waitFor({ state: 'detached', timeout: 55_000 })
+  await alex.locator('.thread-header .chat-presence').getByText(/^Last seen today at /).waitFor({ timeout: 55_000 })
   if (inbox) {
     await alex.goto(base + '/forgot')
     await alex.getByLabel('Email', { exact: true }).fill('alex@example.test')
