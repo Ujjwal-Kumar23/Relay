@@ -66,7 +66,7 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   const dots = (page) => page.locator('.typing-bubble')
   const status = (page) => page.locator('.chat-presence')
   await Promise.all([open(desktop, direct._id), open(mobile, direct._id)])
-  await desktop.getByText('Previously loaded', { exact: true }).waitFor()
+  await desktop.locator('.message-list').getByText('Previously loaded', { exact: true }).waitFor()
   await status(desktop).getByText('Online', { exact: true }).waitFor()
   equal(await desktop.locator('.workspace').getAttribute('data-theme'), 'light')
   equal(await mobile.locator('.workspace').getAttribute('data-theme'), 'dark')
@@ -87,7 +87,7 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
           .every((selector) => getComputedStyle(element.closest(selector)).overflow === 'visible'),
       }
     })
-    ok(dot.round && dot.aligned && dot.glow && dot.unclipped)
+    ok(dot.round && dot.aligned && dot.glow && dot.unclipped, JSON.stringify(dot))
     ok(dot.gap > 3 && dot.gap < 10)
     equal(dot.color, 'rgb(101, 185, 155)')
     const conversationMotion = await page.locator('.thread').evaluate((element) => {
@@ -151,7 +151,7 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   await dots(desktop).waitFor()
   const received = await post(direct._id, 'Just arrived')
   await dots(desktop).waitFor({ state: 'detached', timeout: 1500 })
-  await desktop.getByText('Just arrived', { exact: true }).waitFor()
+  await desktop.locator('.message-list').getByText('Just arrived', { exact: true }).waitFor()
   await desktop.waitForFunction((messageId) => window.motionCalls.some(({ id, options }) =>
     id === messageId && options.duration === 240), received._id)
   equal(await desktop.evaluate((messageId) => window.motionCalls.filter(({ id }) => id === messageId).length, received._id), 1)
