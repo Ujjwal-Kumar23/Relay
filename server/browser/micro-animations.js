@@ -72,6 +72,24 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
   equal(await mobile.locator('.workspace').getAttribute('data-theme'), 'dark')
   equal(await desktop.evaluate(() => window.motionCalls.filter(({ id }) => id).length), 0)
   for (const page of [desktop, mobile]) {
+    await status(page).getByText('Online', { exact: true }).waitFor()
+    const dot = await status(page).locator('.presence-dot').evaluate((element) => {
+      const text = element.nextElementSibling.getBoundingClientRect()
+      const bounds = element.getBoundingClientRect()
+      const { borderRadius, filter, backgroundColor } = getComputedStyle(element)
+      return {
+        round: bounds.width === bounds.height && borderRadius === '50%',
+        aligned: Math.abs((bounds.top + bounds.bottom) - (text.top + text.bottom)) < 1,
+        gap: text.left - bounds.right,
+        glow: filter.startsWith('drop-shadow('),
+        color: backgroundColor,
+        unclipped: ['.chat-presence', '.thread-name', '.thread-identity', '.thread-header']
+          .every((selector) => getComputedStyle(element.closest(selector)).overflow === 'visible'),
+      }
+    })
+    ok(dot.round && dot.aligned && dot.glow && dot.unclipped)
+    ok(dot.gap > 3 && dot.gap < 10)
+    equal(dot.color, 'rgb(101, 185, 155)')
     const conversationMotion = await page.locator('.thread').evaluate((element) => {
       const { animationName, animationDuration, animationDirection, animationIterationCount } = getComputedStyle(element)
       return [animationName, animationDuration, animationDirection, animationIterationCount]
@@ -193,4 +211,18 @@ test('typing and micro-animations respect the conversation, theme, viewport, and
     await once(sender, 'connect')
   }
   ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const observers = [desktop, mobileChannelObserver]
+  await Promise.all(observers.map(async (page) => {
+    await open(page, direct._id)
+    await status(page).getByText('Online', { exact: true }).waitFor()
+  }))
+  await mobile.close()
+  sender.disconnect()
+  await Promise.all(observers.map(async (page) => {
+    await status(page).waitFor({ state: 'detached' })
+    await page.locator('.thread-header').getByRole('heading', { name: 'Blake', exact: true }).waitFor()
+  }))
+  sender.connect()
+  await once(sender, 'connect')
+  await Promise.all(observers.map((page) => status(page).getByText('Online', { exact: true }).waitFor()))
 })

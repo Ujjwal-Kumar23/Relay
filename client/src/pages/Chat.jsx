@@ -450,11 +450,12 @@ function Thread({ id, current, user, refresh }) {
         {independent && <button type="button" className="group-count muted" onClick={() => showTeamRoster(true)}>
           {current.members.length} {current.members.length === 1 ? 'member' : 'members'}</button>}
         {group && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
-        {partner && <p className="muted chat-presence" role="status" title={partner.status}>
-          {online !== null && <span aria-hidden="true" className={'presence-dot' + (online ? ' online' : '')} />}
-          {online === null ? 'Connecting' : online ? 'Online' : 'Offline'}
-          {online && partner.status !== 'Available' && ' · ' + partner.status}
-          {partner.statusMessage && ' · ' + partner.statusMessage}
+        {partner && online === true && <p className="muted chat-presence" role="status" title={partner.status}>
+          <span aria-hidden="true" className="presence-dot online" />
+          <span className="chat-presence-text">Online
+            {partner.status !== 'Available' && ' · ' + partner.status}
+            {partner.statusMessage && ' · ' + partner.statusMessage}
+          </span>
         </p>}</div></div>
       <div className="line desktop-thread-actions">{channelCall && <Link className="channel-join" to={'/meetings/' + channelCall._id}>Join call</Link>}
       {current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={() => call(video)}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}

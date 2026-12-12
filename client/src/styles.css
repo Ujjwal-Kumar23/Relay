@@ -352,7 +352,7 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
   .thread-header .desktop-thread-actions { display: none; }
   .thread-identity { display: flex; align-items: center; gap: .42rem; }
   .thread-name { min-width: 0; }
-  .thread-name h2, .thread-name p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thread-name h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .thread-name h2 { font-size: 1rem; }
   .thread-name p { font-size: .72rem; }
   .thread-avatar { display: inline-flex; }
@@ -375,7 +375,9 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 
 .presence-avatar { display: inline-flex; flex: none; position: relative; }
 .presence-avatar .presence-dot { position: absolute; bottom: 0; right: 0; width: .68rem; height: .68rem; margin: 0; box-shadow: 0 0 0 2px var(--surface); }
-.chat-presence { min-height: 1em; }
+.chat-presence { display: flex; align-items: center; gap: .4rem; overflow: visible; }
+.chat-presence > .presence-dot { flex: none; margin: 0; background: #65b99b; }
+.chat-presence-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notification-banner { grid-column: 1 / -1; display: flex; align-items: center; gap: .65rem; min-height: 42px; padding: .25rem clamp(.5rem, 2vw, 1.5rem); background: #123e31; color: #e0f7eb; font-size: .8rem; }
 .notification-banner > svg { flex: none; color: #9be6c5; }
 .notification-banner p { flex: 1; min-width: 0; margin: 0; }
@@ -409,7 +411,7 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #15
 @media (min-width: 701px) {
   .thread-identity { display: flex; align-items: center; gap: .6rem; min-width: 0; }
   .thread-name { min-width: 0; }
-  .thread-name h2, .thread-name p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thread-name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .desktop-thread-avatar { display: inline-flex; flex: none; }
   .desktop-thread-avatar .avatar { width: 40px; height: 40px; flex: none; }
 }

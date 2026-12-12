@@ -133,7 +133,8 @@ test('presence and service-worker notifications in two signed-in tabs', { timeou
   const page = await tabGroup.newPage()
   await page.goto(base + path)
   const status = page.locator('.chat-presence')
-  await status.getByText('Offline', { exact: true }).waitFor()
+  await page.locator('.thread-header').getByRole('heading').waitFor()
+  equal(await status.count(), 0)
   const capture = async (name) => {
     if (process.env.RELAY_NOTIFICATION_SCREENSHOTS !== '1') return
     const directory = fileURLToPath(new URL('../../docs/screenshots/', import.meta.url))
