@@ -1,13 +1,13 @@
 .room {
   --surface:#FFFFFF; --border:#DFE3EF; --hover:#E2F5EE; --accent:#237A5D; --base:#EDF0FA;
-  --room-composer:#75CBB1; --room-send:#A6E7D0; --room-ink:#237A5D;
+  --room-composer:#75CBB1; --room-send:#B5ECD8; --room-ink:#203C35; --room-action:#C9E3FF;
   --tile:#DCE4FF; --gap:clamp(8px,1vw,16px);
   position:fixed; inset:0; z-index:900; overflow:hidden; display:flex; flex-direction:column;
   padding:0 var(--gap); color:#29334B; background:radial-gradient(ellipse at top left,#9F9CF919,transparent 55%),var(--base);
 }
 .room[data-theme=dark] {
   color-scheme:dark; color:#F0F2FC; --surface:#202638; --border:#343C50; --hover:#29423F;
-  --base:#131725; --tile:#343E65; --room-composer:#72E5BC; --room-send:#72E5BC; --room-ink:#203C35; --accent:#72E5BC;
+  --base:#131725; --tile:#343E65; --room-composer:#72E5BC; --room-send:#72E5BC; --room-ink:#203C35; --room-action:#71B9FF; --accent:#72E5BC;
 }
 .room header,.room footer,.room-side,.room-dock,.room .tool,.room-person,.room form,.room-popup button,.room header span {
   display:flex; align-items:center; gap:8px;
@@ -50,10 +50,14 @@
 .room-dock { position:relative; border-radius:60px; padding:8px }
 .room .tool { position:relative; width:44px; height:44px; padding:0; justify-content:center; border-radius:50%; background:transparent; border-color:transparent; transition:background .16s,transform .16s }
 .room-dock .tool { background:var(--base); border-color:var(--border) }
-.room .tool:hover { background:var(--hover); transform:scale(1.04) }
+.room .tool:hover { background:color-mix(in srgb,var(--room-action) 35%,var(--base)); transform:scale(1.04) }
 .room button:active { transform:scale(.94) }
 .room .tool[data-off=true] { background:#ffe2de; color:#ac3333 }
-.room .tool[aria-pressed=true],.room .tool b,.farewell button { background:#008561; color:white }
+.room .tool b { background:#008561; color:white }
+.room .tool[aria-pressed=true],.farewell button { background:var(--room-action); border-color:var(--room-action); color:#131725 }
+.room .tool[aria-label="Chat"][aria-pressed=true] { background:var(--room-send); border-color:var(--room-send) }
+.room .tool:not([data-leave]):focus-visible,.farewell button:focus-visible { outline-color:color-mix(in srgb,var(--room-action) 60%,#29334B) }
+.farewell button:hover { background:color-mix(in srgb,var(--room-action) 88%,#29334B) }
 .room .tool[data-leave] { background:#dc3846; color:white; width:68px; border-radius:40px }
 .room .tool[data-leave]:hover { background:#bf2434 }
 .room .tool b { position:absolute; right:0; top:0; font-size:11px; border-radius:20px; min-width:10px; min-height:10px; padding:0 5px }
@@ -105,3 +109,4 @@ body:has(.room) .toast { z-index:901; bottom:100px }
 
 .room form input { border-color: var(--room-composer); }
 .room form .tool { background-color: var(--room-send); color: var(--room-ink); }
+.room form .tool:hover { background-color: color-mix(in srgb,var(--room-send) 88%,#29334B); }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MessageCirclePlus, Users, X } from 'lucide-react'
-import { Avatar } from './Avatar.jsx'
+import { Avatar, fallbackAvatarStyle } from './Avatar.jsx'
 import { LoadState } from './States.jsx'
 import { useFeedback } from '../context/feedback.jsx'
 import { useEvent } from '../context/realtime.jsx'
@@ -65,7 +65,7 @@ export function GroupDetails({ group, user, close, reload }) {
   }
 
   return <Panel title="Group information" close={close}>
-    <div className="line">{group.avatar ? <Avatar user={{ avatar: group.avatar, name: group.title }} /> : <span className="avatar"><Users size={19} /></span>}
+    <div className="line">{group.avatar ? <Avatar user={{ _id: group._id, avatar: group.avatar, name: group.title }} /> : <span className="avatar" style={fallbackAvatarStyle(group._id)}><Users size={19} /></span>}
       <div><h3><strong>{group.title}</strong></h3><p className="muted">{members.length} {members.length === 1 ? 'member' : 'members'}
         {group.createdAt && ' \u00b7 Created ' + new Date(group.createdAt).toLocaleDateString()}</p></div></div>
     <input aria-label="Find a group member" placeholder="Find a group member" value={query} onChange={(event) => setQuery(event.target.value)} />

@@ -162,7 +162,7 @@ export function Room({ meeting, user, call, host, control, recording, stage, sto
   const [reactions, float] = useState([])
   const bottom = useRef()
   const ready = call.joined && !call.waiting && !call.connecting
-  const profile = (peer) => meeting.participants.find((p) => p?._id === peer.user)
+  const profile = (peer) => meeting.participants.find((p) => p?._id === peer.user) ?? { _id: peer.user }
   const people = [{ ...user, ...call, self: true, user: user.id, audio: call.microphone },
     ...call.peers.map((p) => ({ ...profile(p), ...p, audio: p.stream }))]
   const sharing = people.some((p) => p.sharing)

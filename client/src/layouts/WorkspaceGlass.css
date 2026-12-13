@@ -20,13 +20,8 @@
   --glass-text: #29334B;
   --navigation: #F9FAFF;
   --composer-border: #75CBB1;
-  --send-button: #A6E7D0;
+  --send-button: var(--mint);
   --send-icon: #237A5D;
-  --mint: #B5ECD8;
-  --lavender: #DDD1FA;
-  --sky: #C9E3FF;
-  --rose: #F8D4E8;
-  --peach: #FBE3BD;
   --chat-icon: #269D79;
   --teams-icon: #8C6BC9;
   --meetings-icon: #508FDB;
@@ -45,8 +40,7 @@
   --glass-received: #FFFFFF;
   --glass-shadow: 0 8px 24px #29334B19;
   --glass-backdrop: #20263866;
-  --glass-action: #237A5D;
-  --glass-action-hover: #1D664E;
+  --glass-action: var(--mint);
   --surface: #FFFFFF;
   --panel: var(--glass-base);
   --border: #DFE3EF;
@@ -62,11 +56,6 @@
   --composer-border: #72E5BC;
   --send-button: #72E5BC;
   --send-icon: #203C35;
-  --mint: #72E5BC;
-  --lavender: #9F9CF9;
-  --sky: #71B9FF;
-  --rose: #F0A3D1;
-  --peach: #F6C481;
   --chat-icon: var(--mint);
   --teams-icon: var(--lavender);
   --meetings-icon: var(--sky);
@@ -85,14 +74,28 @@
   --glass-received: #202638;
   --glass-shadow: 0 8px 24px #070C1B4a;
   --glass-backdrop: #080C179c;
-  --glass-action: #72E5BC;
-  --glass-action-hover: #B5ECD8;
   --surface: #202638;
   --border: #343C50;
   --hover: #303950;
   --muted: #A8B0C7;
   --accent: #72E5BC;
   --outline: #72E5BC;
+}
+
+:is(.workspace, .room .avatar:not(:has(img)), body:has(.workspace) > .floating-message-menu) {
+  --mint: #B5ECD8;
+  --lavender: #DDD1FA;
+  --sky: #C9E3FF;
+  --rose: #F8D4E8;
+  --peach: #FBE3BD;
+}
+
+:is(.workspace[data-theme="dark"], .room[data-theme="dark"] .avatar:not(:has(img)), body:has(.workspace[data-theme="dark"]) > .floating-message-menu) {
+  --mint: #72E5BC;
+  --lavender: #9F9CF9;
+  --sky: #71B9FF;
+  --rose: #F0A3D1;
+  --peach: #F6C481;
 }
 
 .workspace[data-theme] {
@@ -140,9 +143,39 @@
 .workspace .chat-filters [aria-pressed="true"] { background: var(--glass-selection); border-color: var(--border); }
 .workspace .reaction-badge { background: var(--glass-popup); }
 .workspace .reaction-badge:hover { background: var(--glass-received); }
-.workspace .primary { background: var(--glass-action); border-color: var(--glass-action); color: #fff; }
-.workspace[data-theme="dark"] .primary { color: #203C35; }
-.workspace .primary:hover { background: var(--glass-action-hover); border-color: var(--glass-action-hover); }
+.workspace :is(.teams-page, a[href="/teams"]) { --glass-action: var(--lavender); }
+.workspace :is(.meeting-hub, .page:has(> a[href="/meetings"]), .incoming-call, a[href="/meetings"], button[aria-label="Video call"], button[aria-label="Audio call"]) { --glass-action: var(--sky); }
+.workspace :is(.page:has([aria-label="Calendar view"]), a[href="/calendar"]) { --glass-action: var(--rose); }
+.workspace :is(.page:has([aria-label="Search files"]), .file-item, .attachment-picker, a[href="/files"]) { --glass-action: var(--peach); }
+
+.workspace :is(.primary, [aria-label="New conversation"], .new-channel, .meeting-hub-start, .meeting-hub-action,
+  .file-item button, .attachment-control, .attachment-picker > summary, .chat-filters [aria-pressed="true"],
+  .meeting-hub-tabs [aria-selected="true"], .tabs[aria-label="Calendar view"] [aria-pressed="true"]) {
+  background-color: var(--glass-action);
+  border-color: var(--glass-action);
+  color: #131725;
+}
+.workspace :is(.primary, [aria-label="New conversation"], .new-channel, .meeting-hub-start, .composer-send,
+  button[aria-label="Video call"], button[aria-label="Audio call"],
+  .file-item button, .attachment-control, .attachment-picker > summary, .chat-filters button, .meeting-hub-tabs button,
+  .tabs[aria-label="Calendar view"] button, .meeting-hub-action):is(:hover, :focus-visible, :focus-within) {
+  background-color: color-mix(in srgb, var(--glass-action) 88%, #29334B);
+  border-color: color-mix(in srgb, var(--glass-action) 70%, #29334B);
+  color: #131725;
+}
+.workspace .meeting-hub-action :is(small, .meeting-hub-action-arrow) { color: #29334B; }
+.workspace :is(.primary, button:not(.danger, [data-priority], .priority-trigger), .meeting-hub-action, .attachment-picker > summary):focus-visible,
+.workspace .attachment-control:focus-within {
+  outline-color: color-mix(in srgb, var(--glass-action) 55%, #131725);
+}
+.workspace[data-theme="dark"] :is(.primary, button:not(.danger, [data-priority], .priority-trigger), .meeting-hub-action, .attachment-picker > summary):focus-visible,
+.workspace[data-theme="dark"] .attachment-control:focus-within { outline-color: var(--glass-action); }
+.workspace .calendar-day[aria-pressed="true"],
+.workspace :is(.rail, .mobile-links) a:is([href="/teams"], [href="/meetings"], [href="/calendar"], [href="/files"]):is(.active, :hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--glass-action) 32%, var(--surface));
+  color: var(--glass-text);
+}
+.workspace .calendar-day[aria-pressed="true"] { border-color: var(--rose); }
 
 .workspace .profile-menu, .workspace .menu-items, .workspace .mention-options,
 .workspace .mobile-links, .workspace .mobile-panel,
@@ -163,8 +196,6 @@ body:has(.workspace[data-theme]) > .floating-message-menu {
   --surface: #A8B0C719;
   --hover: #71B9FF2b;
   --border: #A8B0C73e;
-  --glass-action: #72E5BC;
-  --glass-action-hover: #B5ECD8;
 }
 .workspace .call-stage .primary { color: #203C35; }
 

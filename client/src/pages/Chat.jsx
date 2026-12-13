@@ -107,7 +107,7 @@ export function Chat() {
       <div className="conversation-list">
         {matched.map((item) => <div className={item.unread ? "chat-row unread-chat" : "chat-row"} key={item._id}><Link aria-current={item._id === conversationId ? 'page' : undefined} to={'/chat/' + item._id}>
           {item.kind === 'channel' || item.kind === 'independent' && !item.avatar ? <Hash size={19} />
-            : ['group', 'independent'].includes(item.kind) ? <Avatar user={{ avatar: item.avatar, name: item.title }} />
+            : ['group', 'independent'].includes(item.kind) ? <Avatar user={{ _id: item._id, avatar: item.avatar, name: item.title }} />
             : <Avatar user={item.members.find((member) => member?._id !== user.id)} presence={item.kind === 'direct'} />}
           <span className="conversation-copy"><span>{conversationTitle(item, user.id)}</span>
             {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{([a-f\d]{24}|all)\}/gi, (_, token) => token.toLowerCase() === 'all' ? '@all' : '@member') : 'Attachment'}</small>}</span>
@@ -232,7 +232,7 @@ function Thread({ id, current, user, refresh }) {
   }, [channelCall, calls.reload])
   const partner = current?.kind === 'direct' && current.members.find((member) => member?._id !== user.id)
   const desktop = useSyncExternalStore(subscribeToDesktopHeader, () => desktopHeader().matches)
-  const headerProfile = group || independent ? { avatar: current.avatar, name: title } : partner && {
+  const headerProfile = group || independent ? { _id: current._id, avatar: current.avatar, name: title } : partner && {
     ...partner, avatar: partner.avatar || '/auth/avatars/' + encodeURIComponent(partner._id),
   }
   const online = usePresence(partner?._id)
