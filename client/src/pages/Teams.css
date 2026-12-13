@@ -2,7 +2,7 @@
 .teams-column { min-width: 0; align-content: start; gap: .75rem; }
 .teams-heading { display: grid; gap: .75rem; }
 .teams-heading-title { display: inline-flex; align-items: center; gap: .5rem; font-size: clamp(1.35rem, 2.5vw, 1.7rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.25; }
-.teams-heading-title > svg, .independent-channel .channel-card-icon { flex: none; color: var(--accent); }
+.teams-heading-title > svg, .independent-channel .channel-card-icon { flex: none; color: var(--teams-icon); }
 .teams-heading .primary { min-height: 2.75rem; }
 .teams-search { position: relative; }
 .teams-search svg { position: absolute; top: 50%; left: .9rem; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -11,7 +11,7 @@
 .teams-list { display: grid; gap: .75rem; }
 .teams-page .teams-entry { padding: 0; }
 .teams-page .team-tile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; padding: .65rem .75rem; }
-.team-tile > .avatar { width: 3rem; height: 3rem; border-radius: .8rem; font-size: .95rem; background: var(--glass-selection); color: var(--accent); }
+.team-tile > .avatar { width: 3rem; height: 3rem; border-radius: .8rem; font-size: .95rem; background: var(--lavender); color: #29334B; }
 .team-tile-name { display: inline-flex; align-items: center; gap: .28rem; font-size: 1.13rem; font-weight: 700; overflow-wrap: anywhere; }
 .team-tile-name svg { flex: none; }
 .team-tile-name:hover, .team-summary button:hover { text-decoration: underline; }
