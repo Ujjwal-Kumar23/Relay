@@ -1,9 +1,9 @@
-import { MenuDetails } from '../components/MenuDetails.jsx'
+import { Room, Departed } from './Room.jsx'
 import { useSelector } from 'react-redux'
 import { useCallRecording } from '../hooks/useCallRecording.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Mic, MicOff, MonitorUp, PhoneIncoming, PhoneOff, Users, Video, VideoOff } from 'lucide-react'
+import { PhoneIncoming } from 'lucide-react'
 import { api } from '../services/api.js'
 import { useLoad } from '../hooks/useLoad.js'
 import { useMeeting } from '../hooks/useMeeting.js'
@@ -53,15 +53,15 @@ function MeetingDetail({ meeting }) {
   const act = useFeedback()
   const [active, setActive] = useState(false)
   const [ended, setEnded] = useState(false)
-  const stop = useCallback((reason) => { setActive(false); setEnded(typeof reason === 'string' ? reason : 'You left the call.') }, [])
+  const stop = useCallback((reason) => { setActive(false); setEnded(typeof reason === 'string' ? reason : 'The meeting ended.') }, [])
   const available = canJoinMeeting(meeting)
+  if (ended) return <Departed reason={ended} rejoin={available && ended === 'left' && (() => { setEnded(false); setActive(true) })} />
   return <div className="stack">
     <header className="line split"><div><h1>{meeting.title}</h1><p className="muted">{meetingTime(meeting.startsAt)}</p></div>
       <button onClick={() => act(() => navigator.clipboard.writeText(new URL('/meetings/' + meeting._id, window.location.origin).href), 'Meeting link copied')}>Copy invitation link</button>
     </header>
     <p className="muted">Invited {meeting.participants.map((person) => person?.name).filter(Boolean).join(', ')}</p>
     {!active && <div className="card stack">
-      {ended && <p role="status">{ended}</p>}
       {available ? <button className="primary" onClick={() => { setActive(true); setEnded(false) }}>Join {meeting.video ? 'video' : 'audio'} call</button>
         : <p>{meeting.cancelled ? 'This meeting was cancelled.' : 'This meeting is outside its join window.'}</p>}
     </div>}
@@ -94,8 +94,7 @@ function Call({ meeting, stop }) {
     void control({ action: 'stop-recording' })
     void act(() => { throw error })
   })
-  return <section className="call-stage stack" aria-label="Active call">
-    <header className="line split"><h2>{meeting.video ? 'Video call' : 'Audio call'}</h2><span className="call-count">{1 + call.peers.length} in call</span></header>
+  return <Room {...{ meeting, user, call, host, control, recording, stage, stop }}>
     {call.error && <div className="line"><p className="error" role="alert">{call.error}</p>{call.stream && <button onClick={call.retry}>Reconnect call</button>}</div>}
     {call.connecting && <span role="status">Connecting to meeting…</span>}
     {call.waiting && <p role="status">Waiting for the organizer to admit you.</p>}
@@ -116,31 +115,5 @@ function Call({ meeting, stop }) {
     </div>}
     {recording?.state === 'approved' && <div className="line recording-indicator"><span role="status">Recording enabled with everyone’s consent</span><button onClick={() => control({ action: 'consent', round: recording.round, consent: false })}>Withdraw consent</button></div>}
     {file && <a download={'Relay recording.' + file.extension} href={file.url}>Download recording</a>}
-    <div className="videos" ref={stage}>
-      <Media stream={call.stream} label="You" muted />
-      {call.peers.map((peer) => <Media key={peer.id} stream={peer.stream} label={peer.name} connection={peer.connection} />)}
-    </div>
-    <MenuDetails className="call-participants"><summary><Users size={17} /> Participants ({1 + call.peers.length})</summary><ul><li>You</li>{call.peers.map((peer) => <li key={peer.id} className="line">{peer.name}{host && <>
-        <button onClick={() => control({ action: 'mute', target: peer.id })}>Mute {peer.name}</button>
-        <button onClick={() => control({ action: 'remove', target: peer.id })}>Remove {peer.name}</button>
-      </>}</li>)}</ul></MenuDetails>
-    <div className="line call-controls" aria-label="Meeting controls">
-      <button aria-pressed={call.muted} onClick={call.toggleMute} disabled={!call.stream}>{call.muted ? <MicOff size={18} /> : <Mic size={18} />}{call.muted ? 'Unmute' : 'Mute'}</button>
-      <button aria-pressed={call.camera} onClick={call.toggleCamera} disabled={!call.stream}>{call.camera ? <Video size={18} /> : <VideoOff size={18} />}{call.camera ? 'Turn camera off' : 'Turn camera on'}</button>
-      <button aria-pressed={call.sharing} onClick={call.toggleScreen} disabled={!call.stream || !navigator.mediaDevices?.getDisplayMedia}><MonitorUp size={18} />{call.sharing ? 'Stop sharing' : 'Share screen'}</button>
-      {call.blurAvailable && <button aria-pressed={Boolean(call.blur)} onClick={() => act(call.toggleBlur)}>{call.blur ? 'Turn blur off' : 'Blur background'}</button>}
-      {host && !call.connecting && !call.waiting && !call.error && <button onClick={() => control({ action: recording ? 'stop-recording' : 'request-recording' })}>
-        {recording ? 'Stop recording' : 'Request recording'}</button>}
-      <button className="danger" onClick={stop}><PhoneOff size={18} /> Leave</button>
-    </div>
-  </section>
-}
-
-function Media({ stream, label, muted, connection }) {
-  const [element, setElement] = useState(null)
-  useEffect(() => {
-    if (element) element.srcObject = stream ?? null
-  }, [element, stream])
-  return <figure className="video-tile"><video autoPlay playsInline muted={muted} ref={setElement} />
-    <figcaption>{label}{connection === 'failed' ? ' · connection failed' : ''}</figcaption></figure>
+  </Room>
 }

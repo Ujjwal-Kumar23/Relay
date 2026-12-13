@@ -46,6 +46,8 @@ test('Meeting Hub shows live meeting data and preserves instant, scheduled, and 
     await page.addInitScript((token) => sessionStorage.setItem('relay.session', token), account.token)
     await page.goto(base + '/meetings')
     await page.getByRole('heading', { name: 'Meetings', exact: true }).waitFor()
+    // The app renders behind the startup splash before it accepts keyboard input.
+    await page.locator('#root:not([inert])').waitFor()
     return page
   }
   const desktop = await open(alex, 1440, 'no-preference')

@@ -4,6 +4,12 @@ import { Meeting } from '../models/index.js'
 import { id } from '../middleware/http.js'
 import { meetingAccess } from '../routes/meetings.js'
 
+const interaction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('status'), camera: z.boolean(), muted: z.boolean(), sharing: z.boolean(), hand: z.boolean() }),
+  z.object({ type: z.literal('chat'), text: z.string().trim().min(1).max(1500) }),
+  z.object({ type: z.literal('reaction'), emoji: z.enum(['👍', '❤️', '😂', '👏', '🎉']) }),
+])
+
 const packet = z.object({
   target: z.string().max(40),
   description: z.object({ type: z.enum(['offer', 'answer']), sdp: z.string().max(40_000) }).optional(),
@@ -15,7 +21,7 @@ const packet = z.object({
 
 export function meetingSignaling(io) {
   const room = (id) => 'meeting:' + id
-  const peer = (socket) => ({ id: socket.id, user: socket.data.user, name: socket.data.name })
+  const peer = (socket) => ({ id: socket.id, user: socket.data.user, name: socket.data.name, ...socket.data.media })
   const active = new Map()
   const controls = meetingControls({ io, active, leave, room })
 
@@ -23,6 +29,7 @@ export function meetingSignaling(io) {
     const meeting = socket.data.meeting
     if (!meeting) return
     controls.membershipChanged(meeting)
+    socket.data.media = null
     socket.data.meeting = null
     socket.data.host = false
     clearTimeout(socket.data.meetingTimer)
@@ -43,18 +50,34 @@ export function meetingSignaling(io) {
     },
     register(socket) {
       controls.register(socket)
+      let count = 0, start = 0, generation = 0
+      socket.on('meeting:interaction', (input) => {
+        const meeting = socket.data.meeting
+        if (!active.get(meeting)?.has(socket.id)) return
+        const now = Date.now()
+        if (now - start >= 2000) { start = now; count = 0 }
+        const event = interaction.safeParse(input)
+        if (!event.success || ++count > 30) return
+        if (event.data.type === 'status') {
+          socket.data.media = event.data
+          socket.to(room(meeting)).emit('meeting:status', peer(socket))
+        } else {
+          io.to(room(meeting)).emit('meeting:interaction', { ...event.data, from: peer(socket), at: now })
+        }
+      })
       socket.on('meeting:join', async (value, ack) => {
         if (typeof ack !== 'function') return
         if (!id.safeParse(value).success) return ack({ error: 'Invalid meeting' })
         if (socket.data.joining) return ack({ error: 'A meeting is already opening' })
         socket.data.joining = true
+        const attempt = generation
         try {
           const meeting = await meetingAccess(value, socket.data.user)
           if (meeting.cancelled || meeting.endsAt <= new Date() || new Date(meeting.startsAt.getTime() - 15 * 60_000) > new Date()) {
             return ack({ error: 'Meeting is not open' })
           }
           if (meeting.removed?.some((user) => String(user) === socket.data.user)) return ack({ error: 'The organizer removed you from the call' })
-          if (!socket.connected) return
+          if (!socket.connected || attempt !== generation) return
           leave(socket)
           const host = String(meeting.owner) === socket.data.user
           if (meeting.lobby && !host && socket.data.admittedMeeting !== meeting.id) {
@@ -99,7 +122,7 @@ export function meetingSignaling(io) {
         const recipient = active.get(meeting)?.get(target)
         if (recipient && recipient !== socket) recipient.emit('meeting:signal', { ...payload, from: peer(socket) })
       })
-      const exit = () => { controls.cancelWaiting(socket); socket.data.admittedMeeting = null; leave(socket) }
+      const exit = () => { generation++; controls.cancelWaiting(socket); socket.data.admittedMeeting = null; leave(socket) }
       socket.on('meeting:leave', exit)
       socket.on('disconnecting', exit)
     },

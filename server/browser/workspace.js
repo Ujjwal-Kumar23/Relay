@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import { equal, ok } from 'node:assert/strict'
+import { deepEqual, equal, ok } from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { createResetMailer } from '../src/services/mail.js'
@@ -249,6 +249,8 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   const sentBubble = alex.locator('.sent-message').filter({ hasText: 'Hello from the live Relay workspace' })
   const receivedBubble = jordan.locator('.received-message').filter({ hasText: 'Hello from the live Relay workspace' })
   const sentBody = sentBubble.locator('.message-main')
+  // Compare final dimensions after the 240 ms message arrival scale finishes.
+  await sentBody.evaluate((body) => Promise.all(body.closest('[data-message-id]').getAnimations().map((animation) => animation.finished)))
   const original = await sentBody.boundingBox()
   const thumb = '\u{1f44d}'
   const heart = '\u2764\ufe0f'
@@ -380,6 +382,26 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await alex.getByRole('button', { name: 'Join video call' }).click()
   await jordan.getByRole('button', { name: 'Join video call' }).click()
   await Promise.all([waitForVideo(alex, 'Jordan'), waitForVideo(jordan, 'Alex')])
+  const centers = await alex.locator('.room footer button').evaluateAll((buttons) => buttons.map((button) => {
+    const box = button.getBoundingClientRect()
+    return Math.round(box.top + box.height / 2)
+  }))
+  equal(centers.length, 10)
+  equal(new Set(centers).size, 1)
+  await alex.getByRole('button', { name: 'Raise hand' }).click()
+  await jordan.locator('.room-tile .raised').waitFor()
+  await alex.getByRole('button', { name: 'Lower hand' }).click()
+  await jordan.locator('.room-tile .raised').waitFor({ state: 'hidden' })
+  await alex.getByRole('button', { name: 'Chat', exact: true }).click()
+  await alex.locator('.room input[name=message]').fill('Hello from the call')
+  await alex.getByRole('button', { name: 'Send', exact: true }).click()
+  await jordan.locator('.room [aria-label="Unread messages"]:visible').waitFor()
+  await jordan.getByRole('button', { name: 'Chat', exact: true }).click()
+  await jordan.getByText('Hello from the call').waitFor()
+  for (const page of [alex, jordan]) await page.getByRole('button', { name: 'Close panel' }).click()
+  await alex.getByRole('button', { name: 'Reactions' }).click()
+  await alex.getByRole('button', { name: '🎉' }).click()
+  await jordan.locator('.room-reaction').waitFor()
   const jordanSocket = [...io.sockets.sockets.values()].find((socket) => socket.data.name === 'Jordan')
   ok(jordanSocket, 'Jordan is connected before interrupting the call')
   await mobile.setOffline(true)
@@ -390,6 +412,10 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   await Promise.all([waitForVideo(alex, 'Jordan'), waitForVideo(jordan, 'Alex')])
   await alex.getByRole('button', { name: 'Mute', exact: true }).click()
   await alex.getByRole('button', { name: 'Unmute', exact: true }).waitFor()
+  await alex.getByRole('button', { name: 'More options' }).click()
+  await alex.getByLabel('Layout', { exact: true }).selectOption('Speaker')
+  await alex.locator('.room-stage[data-strip=true]').waitFor()
+  await alex.getByLabel('Layout', { exact: true }).selectOption('Grid')
   await alex.getByRole('button', { name: 'Blur background', exact: true }).click()
   await alex.getByRole('button', { name: 'Turn blur off', exact: true }).waitFor()
   await alex.getByRole('button', { name: 'Turn blur off', exact: true }).click()
@@ -405,6 +431,7 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   })
   await alex.getByRole('button', { name: 'Share screen', exact: true }).click()
   await alex.getByRole('button', { name: 'Stop sharing', exact: true }).waitFor()
+  await jordan.locator('.room-stage[data-strip=true]').waitFor()
   if (mode === 'window' || mode === 'screen') {
     equal(await alex.evaluate(() => window.relayCaptureSurface), mode === 'screen' ? 'monitor' : 'window')
     await alex.waitForFunction(() => window.relayTestPeers.some((peer) =>
@@ -432,6 +459,8 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
     await alex.evaluate(() => document.querySelector('#native-capture-color').remove())
   } else await waitForVideo(jordan, 'Alex', 800)
   await alex.getByRole('button', { name: 'Stop sharing', exact: true }).click()
+  await jordan.locator('.room-stage[data-strip=false]').waitFor()
+  await alex.getByRole('button', { name: 'More options' }).click()
   await alex.getByRole('button', { name: 'Request recording' }).click()
   await alex.getByRole('button', { name: 'Consent to recording', exact: true }).click()
   await alex.getByText('Waiting for all participants to consent.').waitFor()
@@ -442,8 +471,20 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   const recording = alex.getByRole('link', { name: 'Download recording' })
   await recording.waitFor()
   ok(await recording.evaluate(async (element) => (await (await fetch(element.href)).blob()).size > 0))
+  // Exercise the grid independently of the six-member signaling limit.
+  const viewer = [...io.sockets.sockets.values()].find((socket) => socket.data.name === 'Alex' && socket.data.meeting)
+  for (let i = 0; i < 8; i++) viewer.emit('meeting:peer-joined', { id: 'sample-' + i, name: 'Guest ' + i })
+  await alex.locator('.room-tile').nth(9).waitFor()
+  await alex.locator('.room-stage').evaluate((grid) =>
+    Promise.all(grid.getAnimations({ subtree: true }).filter((animation) => animation.animationName === 'room-in').map((animation) => animation.finished)))
+  if (process.env.RELAY_GRID_SCREENSHOT) await alex.screenshot({ path: process.env.RELAY_GRID_SCREENSHOT })
+  const tiles = await alex.locator('.room-tile').evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()))
+  deepEqual(tiles.map(({ y }) => tiles.filter((tile) => tile.y === y).length), [4,4,4,4,4,4,4,4,2,2])
+  equal(tiles[8].x, tiles[1].x)
+  equal(tiles[9].x, tiles[2].x)
+  for (let i = 0; i < 8; i++) viewer.emit('meeting:peer-left', { id: 'sample-' + i })
   await alex.getByRole('button', { name: 'Leave', exact: true }).click()
-  await alex.getByText('You left the call.').waitFor()
+  await alex.getByText('You’ve left the meeting.').waitFor()
   if (mode === 'window' || mode === 'screen') return
   await jordan.getByRole('button', { name: 'Leave', exact: true }).click()
 

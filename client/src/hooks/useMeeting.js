@@ -9,6 +9,13 @@ export function useMeeting(meeting, active, onEnd) {
   const [controls, setControls] = useState({ muted: false, camera: false, sharing: false })
 
   useEffect(() => {
+    if (socket?.connected && view.joined && !view.connecting && !view.waiting) {
+      const { muted, camera, sharing, hand = false } = controls
+      socket.emit('meeting:interaction', { type: 'status', muted, camera, sharing, hand })
+    }
+  }, [socket, controls, view.joined, view.connecting, view.waiting])
+
+  useEffect(() => {
     if (!active || !socket) return
     let disposed = false
     const peers = new Map()
@@ -73,6 +80,10 @@ export function useMeeting(meeting, active, onEnd) {
         else item.ice.push(candidate)
       }).catch((cause) => error(errorText(cause)))
     }
+    function update(person) {
+      const item = peers.get(person.id)
+      if (item) { item.person = person; render() }
+    }
     function peerJoined(person) {
       if (state.stream && !disposed) { ensure(person); render() }
     }
@@ -105,7 +116,7 @@ export function useMeeting(meeting, active, onEnd) {
           })
           await item.queue
         }
-        setView((value) => ({ ...value, connecting: false, waiting: false, error: null }))
+        setView((value) => ({ ...value, joined: true, connecting: false, waiting: false, error: null }))
         render()
       } catch (cause) {
         error(errorText(cause))
@@ -148,6 +159,25 @@ export function useMeeting(meeting, active, onEnd) {
         setView((value) => ({ ...value, error: null, connecting: true }))
         if (socket.connected) void join()
         else socket.connect()
+      },
+      async device(kind, deviceId) {
+        const stream = await navigator.mediaDevices.getUserMedia({ [kind]: { deviceId: { exact: deviceId } } })
+        const track = stream.getTracks()[0]
+        if (disposed) return track.stop()
+        const old = state.stream.getTracks().find((item) => item.kind === kind)
+        track.enabled = old?.enabled ?? false
+        try {
+          if (kind === 'video') {
+            if (!state.share) await resizeVideo(track)
+          } else {
+            await Promise.all([...peers.values()].map(({ pc }) =>
+              pc.getSenders().find((s) => s.track?.kind === kind)?.replaceTrack(track)))
+          }
+          if (disposed) return track.stop()
+          if (old) { state.stream.removeTrack(old); old.stop() }
+          state.stream.addTrack(track)
+          render()
+        } catch (cause) { track.stop(); throw cause }
       },
       async blur() {
         const track = state.stream?.getVideoTracks()[0]
@@ -195,6 +225,7 @@ export function useMeeting(meeting, active, onEnd) {
         } catch (cause) { error(errorText(cause)) }
       },
     }
+    socket.on('meeting:status', update)
     socket.on('meeting:signal', accept)
     socket.on('meeting:admitted', join)
     socket.on('meeting:mute', mute)
@@ -224,6 +255,7 @@ export function useMeeting(meeting, active, onEnd) {
       disposed = true
       session.current = null
       if (socket.connected) socket.emit('meeting:leave')
+      socket.off('meeting:status', update)
       socket.off('meeting:signal', accept)
       socket.off('meeting:admitted', join)
       socket.off('meeting:mute', mute)
@@ -241,5 +273,8 @@ export function useMeeting(meeting, active, onEnd) {
     }
   }, [active, meeting._id, meeting.video, onEnd, socket])
 
-  return { ...view, ...controls, blurAvailable: view.microphone?.getVideoTracks()[0]?.getCapabilities?.().backgroundBlur?.length === 2, retry: () => session.current?.retry(), toggleBlur: () => session.current?.blur(), toggleMute: () => session.current?.mute(), toggleCamera: () => session.current?.camera(), toggleScreen: () => session.current?.screen() }
+  return { ...view, ...controls,
+    toggleHand: () => setControls((value) => ({ ...value, hand: !value.hand })),
+    device: (...args) => session.current?.device(...args),
+    blurAvailable: view.microphone?.getVideoTracks()[0]?.getCapabilities?.().backgroundBlur?.length === 2, retry: () => session.current?.retry(), toggleBlur: () => session.current?.blur(), toggleMute: () => session.current?.mute(), toggleCamera: () => session.current?.camera(), toggleScreen: () => session.current?.screen() }
 }
