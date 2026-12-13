@@ -5,7 +5,7 @@ import helmet from 'helmet'
 import { authRoutes } from './routes/auth.js'
 import { errorHandler } from './middleware/http.js'
 
-export function createApp({ clientOrigin, auth, sendReset, workspace, trustProxy, onSessionRevoked, readiness } = {}) {
+export function createApp({ clientOrigin, auth, sendReset, verification, workspace, trustProxy, onSessionRevoked, readiness } = {}) {
   const app = express()
   app.disable('x-powered-by')
   if (trustProxy) app.set('trust proxy', trustProxy)
@@ -30,7 +30,7 @@ export function createApp({ clientOrigin, auth, sendReset, workspace, trustProxy
     })
     app.use('/api', rateLimit({ windowMs: 60_000, limit: 900, keyGenerator: (req) => ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? 'unknown'), standardHeaders: 'draft-8',
       legacyHeaders: false, message: { error: 'Too many requests. Try again shortly.' } }))
-    app.use('/api/auth', authRoutes(auth, sendReset, onSessionRevoked))
+    app.use('/api/auth', authRoutes(auth, sendReset, onSessionRevoked, verification))
     if (workspace) app.use('/api', auth.required, rateLimit({
       windowMs: 60_000, limit: 300, keyGenerator: (req) => req.user.id, standardHeaders: 'draft-8',
       legacyHeaders: false, message: { error: 'Too many workspace requests. Try again shortly.' },

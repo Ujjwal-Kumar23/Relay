@@ -11,7 +11,9 @@ export function createRealtime({ auth, origin }) {
   let meetings
   const presence = new Map()
   const pendingLastSeen = new Map()
+  const writes = new Set()
   const events = {
+    drainPresence: () => Promise.allSettled([...writes]),
     online: (user) => presence.has(String(user)),
     publish(users, event, payload) {
       if (users.length) io?.to(users.map(room)).emit(event, payload)
@@ -92,10 +94,14 @@ export function createRealtime({ auth, origin }) {
             presence.delete(user)
             const lastSeenAt = new Date()
             pendingLastSeen.set(user, lastSeenAt)
+            const write = User.updateOne({ _id: user }, { $max: { lastSeenAt } }, { timestamps: false }).exec()
+            writes.add(write)
             try {
-              await User.updateOne({ _id: user }, { $max: { lastSeenAt } }, { timestamps: false })
+              await write
             } catch (error) {
               console.error('Last seen update failed:', error.code ?? error.name)
+            } finally {
+              writes.delete(write)
             }
             // Reconnection may have made this account online while MongoDB was writing.
             if (pendingLastSeen.get(user) === lastSeenAt) {

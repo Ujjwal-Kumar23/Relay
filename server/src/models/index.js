@@ -30,6 +30,17 @@ export const Session = model('Session', {
   user: ref('User'), expiresAt: { type: Date, required: true }, version: { type: Number, required: true },
 }, [[{ expiresAt: 1 }, { expireAfterSeconds: 0 }], [{ user: 1 }]])
 
+export const PendingRegistration = model('PendingRegistration', {
+  tokenHash: { type: String, unique: true, required: true },
+  email: names(254), name: names(80), password: names(100),
+  codeHash: String, expiresAt: Date, resendAt: Date, attempts: Number,
+  deleteAt: Date,
+}, [[{ deleteAt: 1 }, { expireAfterSeconds: 0 }]])
+
+export const MailLimit = model('MailLimit', {
+  _id: String, events: [Date], deleteAt: Date,
+}, [[{ deleteAt: 1 }, { expireAfterSeconds: 0 }]])
+
 export const Conversation = model('Conversation', {
   title: { type: String, default: '', maxlength: 100 },
   kind: { type: String, enum: ['direct', 'group', 'channel', 'independent'], required: true },

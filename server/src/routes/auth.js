@@ -31,7 +31,7 @@ async function saveWithUniqueName(save) {
   }
 }
 
-export function authRoutes(auth, sendReset, onSessionRevoked = () => {}) {
+export function authRoutes(auth, sendReset, onSessionRevoked = () => {}, verification) {
   const router = Router()
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 25, keyGenerator: (req) => ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? 'unknown'), standardHeaders: 'draft-8', legacyHeaders: false,
     message: { error: 'Too many attempts. Try again later.' } })
@@ -48,10 +48,38 @@ export function authRoutes(auth, sendReset, onSessionRevoked = () => {}) {
   router.post('/register', limit, async (req, res) => {
     const input = parse(credentials.extend({ name: nameInput }), req.body)
     if (!await nameAvailable(input.name)) throw new HttpError(409, nameTaken)
+    if (verification) {
+      return res.status(202).json(await verification.start(input, requestIp(req), hashPassword))
+    }
     const hashed = await hashPassword(input.password)
     const user = await saveWithUniqueName(() => User.create({ ...input, nameKey: userNameKey(input.name), password: hashed }))
     res.status(201).json(await auth.issue(user, 0))
   })
+
+  function requestIp(req) {
+    return ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? 'unknown')
+  }
+
+  if (verification) {
+    const challenge = z.object({ verificationId: z.string().regex(/^[a-f\d]{64}$/) })
+    router.post('/register/cancel', limit, async (req, res) => {
+      const { verificationId } = parse(challenge, req.body)
+      await verification.cancel(verificationId)
+      res.sendStatus(204)
+    })
+    router.post('/register/resend', limit, async (req, res) => {
+      const { verificationId } = parse(challenge, req.body)
+      res.json(await verification.resend(verificationId, requestIp(req)))
+    })
+    router.post('/register/verify', limit, async (req, res) => {
+      const { verificationId, code } = parse(challenge.extend({ code: z.string().regex(/^\d{6}$/) }), req.body)
+      const { email, name, password } = await verification.claim(verificationId, code)
+      const user = await saveWithUniqueName(() => User.create({
+        email, name, nameKey: userNameKey(name), password, emailVerifiedAt: new Date(),
+      }))
+      res.status(201).json(await auth.issue(user, 0))
+    })
+  }
 
   router.post('/login', limit, async (req, res) => {
     const input = parse(credentials, req.body)
