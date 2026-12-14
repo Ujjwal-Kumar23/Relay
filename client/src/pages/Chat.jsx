@@ -10,6 +10,7 @@ import { LastSeen } from '../components/LastSeen.jsx'
 import { RichMessage } from '../components/RichMessage.jsx'
 import { VoiceButton } from '../components/VoiceButton.jsx'
 import { ChatMenu, ConversationPreferences } from '../components/ChatMenu.jsx'
+import { attachmentLimit, ClipboardImage, isPastedImage, useImagePaste } from '../components/ClipboardImage.jsx'
 import { FileItem } from '../components/FileItem.jsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useSelector } from 'react-redux'
@@ -162,6 +163,7 @@ function Thread({ id, current, user, refresh }) {
   const [atBottom, setAtBottom] = useState(true)
   const [firstUnread, setFirstUnread] = useState(null)
   const initialRead = useRef(false)
+  const [sending, setSending] = useState(false)
   const [files, setFiles] = useState([])
   const [dragging, setDragging] = useState(false)
   const location = useLocation()
@@ -191,7 +193,9 @@ function Thread({ id, current, user, refresh }) {
   const clear = () => navigate('/')
   const [forwarding, setForwarding] = useState(null)
   const destinations = useLoad(forwarding ? '/conversations' : null)
-  const addFiles = (items) => setFiles((selected) => [...selected, ...items].slice(0, 5))
+  const addFiles = (items) => setFiles((selected) => [...selected, ...items].slice(0, attachmentLimit))
+  const paste = useImagePaste(files, addFiles, edit || sending)
+  const removeFile = file => setFiles(items => items.filter(item => item !== file))
   function insert(prefix, suffix = '') {
     const start = editor.current.selectionStart
     const end = editor.current.selectionEnd
@@ -200,7 +204,6 @@ function Thread({ id, current, user, refresh }) {
     editor.current.focus()
     requestAnimationFrame(() => editor.current?.setSelectionRange(start + prefix.length, end + prefix.length))
   }
-  const [sending, setSending] = useState(false)
   const [reply, setReply] = useState(null)
   const [typing, setTyping] = useState({})
   const typingTimers = useRef(new Map())
@@ -378,7 +381,7 @@ function Thread({ id, current, user, refresh }) {
 
   async function submit(event) {
     event.preventDefault()
-    if (sending || (!body.trim() && (!files.length || edit))) return
+    if (sending || paste.reading || (!body.trim() && (!files.length || edit))) return
     const wireBody = mentions.serialize()
     if (wireBody.length > 4000) {
       await act(() => Promise.reject(new Error("Shorten the message before sending.")))
@@ -620,7 +623,7 @@ function Thread({ id, current, user, refresh }) {
               key={member._id} onPointerDown={(event) => event.preventDefault()} onClick={() => mentions.select(member)}>
               {member._id === 'all' ? <strong>@all</strong> : <><Avatar user={member} />{member.name}</>}</div>)}
           </div>}
-          <textarea ref={editor} aria-label="Message" aria-keyshortcuts="Enter Shift+Enter" aria-autocomplete="list"
+          <textarea ref={editor} onPaste={paste.onPaste} aria-label="Message" aria-keyshortcuts="Enter Shift+Enter" aria-autocomplete="list"
             aria-controls={mentions.matches.length ? 'mention-options' : undefined}
             aria-activedescendant={mentions.matches.length ? 'mention-option-' + mentions.active : undefined}
             onBlur={mentions.close} onKeyDown={(event) => {
@@ -634,7 +637,7 @@ function Thread({ id, current, user, refresh }) {
               sendTyping(event.target.value)
             }} />
         </div>
-        <button className="composer-send" aria-label={edit ? 'Save message' : 'Send message'} disabled={sending || (!body.trim() && (!files.length || Boolean(edit)))}><Send size={16} /></button>
+        <button className="composer-send" aria-label={edit ? 'Save message' : 'Send message'} disabled={sending || paste.reading || (!body.trim() && (!files.length || Boolean(edit)))}><Send size={16} /></button>
       </div>
       <div className="composer-controls" role="group" aria-label="Composer tools">
         <button type="button" title="Bold" aria-label="Bold" onClick={() => insert('**', '**')}><Bold size={16} /></button>
@@ -642,7 +645,7 @@ function Thread({ id, current, user, refresh }) {
         <button type="button" title="Code" aria-label="Code" onClick={() => insert(String.fromCharCode(96), String.fromCharCode(96))}><Code size={16} /></button>
         <MenuDetails className="emoji-picker"><summary title="Insert emoji" aria-label="Insert emoji"><Smile size={17} /></summary><div className="line">{reactions.map((emoji) =>
           <button key={emoji} type="button" aria-label={'Insert ' + emoji} onClick={(event) => { event.currentTarget.closest('details').open = false; insert(emoji) }}>{emoji}</button>)}</div></MenuDetails>
-        {!edit && <VoiceButton onFile={(file) => addFiles([file])} disabled={sending || files.length >= 5} />}
+        {!edit && <VoiceButton onFile={(file) => addFiles([file])} disabled={sending || files.length >= attachmentLimit} />}
         {!edit && <MenuDetails className="attachment-picker">
           <summary title="Attachments" aria-label="Attachments"><Paperclip size={17} /></summary>
           <div>
@@ -651,7 +654,7 @@ function Thread({ id, current, user, refresh }) {
               ['Upload images', ImagePlus, 'image/*'],
             ].map(([label, Icon, accept]) => <label key={label} className="attachment-control">
               <Icon size={16} />{label}
-              <input type="file" multiple accept={accept} aria-label={label} disabled={sending || files.length >= 5}
+              <input type="file" multiple accept={accept} aria-label={label} disabled={sending || files.length >= attachmentLimit}
                 onChange={(event) => {
                   addFiles([...event.target.files])
                   event.target.value = ''
@@ -664,9 +667,11 @@ function Thread({ id, current, user, refresh }) {
       </div>
       </div>
       {!edit && files.length > 0 && <ul className="attachment-previews line">{files.map((file, index) =>
-        <li className="line" key={index}><Paperclip size={14} /><span>{file.name}</span>
+        <li className="line" key={index}>
+          {isPastedImage(file) ? <ClipboardImage file={file} remove={() => removeFile(file)} /> : <Paperclip size={14} />}
+          <span>{file.name}</span>
           <button type="button" aria-label={'Remove ' + file.name} disabled={sending}
-            onClick={() => setFiles((items) => items.filter((_, position) => position !== index))}><X size={14} /></button></li>)}</ul>}
+            onClick={() => removeFile(file)}><X size={14} /></button></li>)}</ul>}
     </form>
   </section>
 }

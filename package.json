@@ -14,7 +14,7 @@
     "build": "npm run build -w client",
     "lint": "eslint client server",
     "test": "npm test -w server",
-    "test:browser": "node --test --test-concurrency=2 server/browser/email-verification.js server/browser/workspace.js server/browser/notifications.js server/browser/startup.js server/browser/teams.js server/browser/independent-channels.js server/browser/message-priority.js server/browser/reactions.js server/browser/user-names.js server/browser/micro-animations.js server/browser/meeting-hub.js"
+    "test:browser": "node --test --test-concurrency=2 server/browser/clipboard.js server/browser/email-verification.js server/browser/workspace.js server/browser/notifications.js server/browser/startup.js server/browser/teams.js server/browser/independent-channels.js server/browser/message-priority.js server/browser/reactions.js server/browser/user-names.js server/browser/micro-animations.js server/browser/meeting-hub.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
