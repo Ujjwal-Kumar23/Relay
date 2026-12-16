@@ -14,7 +14,7 @@ const claimsOptions = { issuer: 'relay', audience: 'relay-web' }
 
 export function publicUser(user) {
   const { id, name, email, role, avatar, status, theme, notifications, emailNotifications, emailVerifiedAt, statusMessage, department, onboarded, sound } = user
-  return { id, name, email, role, avatar, status, theme, notifications, emailNotifications, emailVerified: Boolean(emailVerifiedAt), statusMessage, department, onboarded, sound }
+  return { workLocation: user.workLocation, statusUntil: user.statusUntil, statusMessageUntil: user.statusMessageUntil, workLocationUntil: user.workLocationUntil, id, name, email, role, avatar, status, theme, notifications, emailNotifications, emailVerified: Boolean(emailVerifiedAt), statusMessage, department, onboarded, sound }
 }
 
 export function createAuth(secret) {

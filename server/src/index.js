@@ -41,7 +41,7 @@ events.email = mail?.notification
 const storage = createStorage({ cloud: Boolean(process.env.CLOUDINARY_URL) })
 const app = createApp({
   readiness: async () => mongoose.connection.readyState === 1,
-  clientOrigin, auth, sendReset: mail?.reset, verification, onSessionRevoked: events.disconnect,
+  clientOrigin, auth, sendReset: mail?.reset, verification, profileChanged: events.profileChanged, onSessionRevoked: events.disconnect,
   workspace: workspaceRoutes(events, { iceServers, storage }), trustProxy: Number(process.env.TRUST_PROXY ?? 0),
 })
 const server = createServer(app)

@@ -33,7 +33,7 @@ export async function fixture(context, { frontend, sendReset, verification } = {
     app.use(express.static(frontend))
     app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => res.sendFile('index.html', { root: frontend }))
   }
-  app.use(createApp({ auth, sendReset, verification, onSessionRevoked: events.disconnect, workspace: workspaceRoutes(events) }))
+  app.use(createApp({ auth, sendReset, verification, profileChanged: events.profileChanged, onSessionRevoked: events.disconnect, workspace: workspaceRoutes(events) }))
   server = app.listen(0, '127.0.0.1')
   io = events.attach(server)
   await once(server, 'listening')

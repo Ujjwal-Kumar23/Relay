@@ -64,6 +64,7 @@
     clip-path 230ms cubic-bezier(.2,.7,.3,1), visibility 230ms allow-discrete;
 }
 .room-popup, .priority-menu, .floating-message-menu[data-opens-up="true"],
+.workspace details.relay-menu > .menu-items[data-opens-up="true"],
 .workspace .composer-controls details.relay-menu > :not(summary) {
   --genie-point: polygon(14% 0, 32% 0, 68% 0, 86% 0, 58% 46%, 52% 100%, 48% 100%, 42% 46%);
   transform-origin: bottom center;

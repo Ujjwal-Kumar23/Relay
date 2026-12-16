@@ -60,6 +60,6 @@ export function Avatar({ user, presence = false, refresh = false }) {
   const avatar = <span className="avatar" aria-hidden="true" style={hasImage ? undefined : fallbackAvatarStyle(user?._id ?? user?.id)}>{hasImage ? <img alt="" src={image.url} /> : initials}</span>
   if (!presence || online === null) return avatar
   return <span className="presence-avatar" role="img" aria-label={online ? 'Online' : 'Offline'}>
-    {avatar}<span className={'presence-dot' + (online ? ' online' : '')} />
+    {avatar}<span data-status={online ? user.status : undefined} className={'presence-dot' + (online ? ' online' : '')} />
   </span>
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { formatLastSeen } from '../utils/lastSeen.js'
 
-export function LastSeen({ at }) {
+export function LastSeen({ at, location }) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const midnight = new Date(now)
@@ -10,5 +10,5 @@ export function LastSeen({ at }) {
     return () => clearTimeout(timeout)
   }, [now])
   const label = formatLastSeen(at, now)
-  return label && <p className="muted chat-presence" role="status"><span className="chat-presence-text">{label}</span></p>
+  return label && <p className="muted chat-presence" role="status"><span className="chat-presence-text">{label}{location && ' · ' + location}</span></p>
 }

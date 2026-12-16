@@ -1,0 +1,50 @@
+.workspace .topbar .account-panel {
+  width: min(18rem, calc(100vw - 2rem));
+  max-height: calc(var(--workspace-height, 100dvh) - 5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .45rem;
+  gap: 1px;
+  border-radius: 1rem;
+  font-size: .875rem;
+  text-align: left;
+}
+.workspace .account-panel :is(a, button) {
+  display: flex; align-items: center; justify-content: flex-start; gap: .7rem; width: 100%;
+  padding: .46rem .7rem; border: none; border-radius: .55rem;
+  background: transparent; color: inherit; min-height: 2.25rem;
+  transition: background .14s;
+}
+.workspace .account-panel :is(a,button):hover,
+.workspace .account-panel [aria-pressed=true] { background: var(--hover); }
+.account-panel svg:last-child:not(:first-child) { margin-left: auto; opacity: .7; }
+.account-panel .identity { display: flex; gap: .8rem; align-items: center; padding: .6rem .7rem .8rem; }
+.account-panel .identity > div { min-width: 0; }
+.account-panel .identity :is(small,strong) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-panel small { opacity: .8; font-size: .79rem; }
+.account-panel small svg { display: inline; }
+.account-panel .identity, .workspace .account-panel button:is(.statusMessage, .about, .back) {
+  border-bottom: 1px solid var(--border); margin-bottom: .22rem;
+}
+.workspace .account-panel button.logout { color: #d63550; }
+.workspace[data-theme=dark] .account-panel button.logout { color: #ff8995; }
+.account-section { display: grid; gap: .22rem; }
+.account-section label { display: grid; gap: .35rem; padding: .5rem; }
+.account-section :is(input, select) { width: 100%; min-width: 0; }
+.workspace .topbar .account-panel .apply { background: var(--accent); color: white; justify-content: center; }
+.workspace[data-theme=dark] .account-panel .apply { color: #132d2a; }
+.account-section i { width: .7rem; height: .7rem; border-radius: 50%; margin: 0 .2rem; }
+.workspace [data-status=Available] { background: #16b883; }
+.workspace [data-status=Busy], .workspace [data-status="Do Not Disturb"] { background: #ef4459; }
+.workspace [data-status=Away], .workspace [data-status="Be right back"] { background: #eda322; }
+.workspace [data-status="Appear offline"] { background: #9099ab; }
+.relay-info { padding: 1rem; text-align: center; }
+.relay-info img { margin: 0 auto .6rem; }
+.relay-info p { margin-top: .7rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .account-section { animation: account-in .19s ease-out; transform-origin: top center; }
+  @keyframes account-in {
+    from { opacity: 0; scale: .94 .86; clip-path: var(--genie-point); }
+    to { clip-path: var(--genie-open); }
+  }
+}

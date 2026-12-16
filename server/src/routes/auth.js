@@ -11,10 +11,23 @@ const email = z.email().max(254).transform((value) => value.toLowerCase())
 const password = z.string().min(10).max(72).refine((value) => Buffer.byteLength(value) <= 72, 'Password exceeds 72 bytes')
 const credentials = z.object({ email, password })
 const nameInput = z.string().max(4096).transform(normalizeUserName).pipe(z.string().min(1).max(80))
+const duration = z.enum(['hour', 'four', 'today', 'week', 'never'])
+function deadline(value, offset = 0) {
+  if (!value || value === 'never') return null
+  if (value === 'hour' || value === 'four') return new Date(Date.now() + (value === 'hour' ? 1 : 4) * 3600000)
+  const local = new Date(Date.now() - offset * 60000)
+  local.setUTCHours(0, 0, 0, 0)
+  local.setUTCDate(local.getUTCDate() + (value === 'today' ? 1 : 7 - ((local.getUTCDay() + 6) % 7)))
+  return new Date(local.getTime() + offset * 60000)
+}
 const profile = z.object({
-  name: z.string().max(4096).optional(), status: z.enum(['Available', 'Busy', 'Away', 'Do Not Disturb']).optional(),
-  theme: z.enum(['light', 'dark']).optional(), notifications: z.boolean().optional(), emailNotifications: z.boolean().optional(),
+  name: z.string().max(4096).optional(), status: z.enum(['Available', 'Busy', 'Away', 'Do Not Disturb', 'Be right back', 'Appear offline']).optional(),
+  theme: z.enum(['light', 'dark', 'system']).optional(), notifications: z.boolean().optional(), emailNotifications: z.boolean().optional(),
   statusMessage: z.string().trim().max(120).optional(), onboarded: z.literal(true).optional(),
+  statusDuration: duration.optional(), statusMessageDuration: duration.optional(),
+  workLocation: z.enum(['', 'Office', 'Remote', 'Other location']).optional(),
+  workLocationDuration: z.enum(['today', 'week', 'never']).optional(),
+  offset: z.number().int().min(-840).max(720).optional(),
   sound: z.enum(['off', 'soft', 'chime']).optional(),
 }).strict()
 
@@ -31,7 +44,7 @@ async function saveWithUniqueName(save) {
   }
 }
 
-export function authRoutes(auth, sendReset, onSessionRevoked = () => {}, verification) {
+export function authRoutes(auth, sendReset, onSessionRevoked = () => {}, verification, profileChanged = () => {}) {
   const router = Router()
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 25, keyGenerator: (req) => ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? 'unknown'), standardHeaders: 'draft-8', legacyHeaders: false,
     message: { error: 'Too many attempts. Try again later.' } })
@@ -123,8 +136,19 @@ export function authRoutes(auth, sendReset, onSessionRevoked = () => {}, verific
       if (!await nameAvailable(name, req.user._id)) throw new HttpError(409, nameTaken)
       req.user.set({ name, nameKey: userNameKey(name) })
     }
+    for (const key of ['status', 'workLocation', 'statusMessage']) {
+      const length = fields[key + 'Duration']
+      if (length && fields[key] === undefined) throw new HttpError(400, 'Missing profile value')
+      if (fields[key] !== undefined && (length || fields[key] !== req.user[key])) {
+        fields[key + 'Until'] = fields[key] ? deadline(length, fields.offset) : null
+      }
+      delete fields[key + 'Duration']
+    }
+    delete fields.offset
     req.user.set(fields)
+    const changed = req.user.modifiedPaths()
     await saveWithUniqueName(() => req.user.save())
+    profileChanged(req.user, changed)
     res.json(publicUser(req.user))
   })
   router.put('/me/avatar', raw({ type: 'image/*', limit: '1mb' }), async (req, res) => {

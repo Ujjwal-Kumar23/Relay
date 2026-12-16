@@ -21,13 +21,16 @@ export function Settings() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { hash } = useLocation()
-  useEffect(() => { if (hash === '#notifications') document.getElementById('notifications')?.scrollIntoView() }, [hash])
+  useEffect(() => {
+    if (hash === '#notifications' || hash === '#profile') document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [hash])
   const act = useFeedback()
 
   return <section className="page">
     <h1>Settings</h1>
     <div className="card settings-card">
-      <h2>Profile</h2>
+      <h2 id="profile">Profile</h2>
+      {user.workLocation && <p>{user.workLocation}</p>}
       <div className="line"><Avatar user={user} />
         <label>Profile image<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={async (event) => {
           const image = event.target.files[0]
@@ -57,11 +60,11 @@ export function Settings() {
             onChange={(event) => setName(event.target.value)} /></label>
           <NameAvailability status={nameAvailability.status} />
         </div>
-        <label>Custom status<input name="statusMessage" maxLength={120} placeholder="What should people know?" defaultValue={user.statusMessage} /></label>
-        <label>Availability<select name="status" defaultValue={user.status}>
-          {['Available', 'Busy', 'Away', 'Do Not Disturb'].map((status) => <option key={status}>{status}</option>)}
+        <label>Custom status<input key={user.statusMessage} name="statusMessage" maxLength={120} placeholder="What should people know?" defaultValue={user.statusMessage} /></label>
+        <label>Availability<select name="status" key={user.status} defaultValue={user.status}>
+          {['Available', 'Busy', 'Away', 'Do Not Disturb', 'Be right back', 'Appear offline'].map((status) => <option key={status}>{status}</option>)}
         </select></label>
-        <label>Theme<select name="theme" defaultValue={user.theme}><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <label>Theme<select name="theme" key={user.theme} defaultValue={user.theme}><option value="light">Light</option><option value="dark">Dark</option><option value="system">System Default</option></select></label>
         <label className="line"><input name="notifications" type="checkbox" defaultChecked={user.notifications} /> Receive notifications</label>
         <label className="line"><input name="emailNotifications" type="checkbox" defaultChecked={user.emailNotifications} /> Email me about mentions, invitations, and reminders</label>
         {!user.emailVerified && <p className="muted">Complete a password reset to verify your email address before email notifications can be delivered.</p>}

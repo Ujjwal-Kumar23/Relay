@@ -6,14 +6,14 @@ import { WorkspaceError } from '../components/WorkspaceError.jsx'
 import { useNotificationSound } from '../hooks/useNotificationSound.js'
 import { useLoad } from '../hooks/useLoad.js'
 import { useConnection, useEvent } from '../context/realtime.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, CalendarDays, Files, Menu, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Shield, Users, Video } from 'lucide-react'
-import { api, setToken } from '../services/api.js'
+import { Bell, CalendarDays, Files, Menu, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Shield, Users, Video } from 'lucide-react'
+import { api, getToken, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
 import { useFeedback } from '../context/feedback.jsx'
-import { Avatar } from '../components/Avatar.jsx'
+import { ProfileMenu } from '../components/ProfileMenu.jsx'
 
 const destinations = [
   ['/', 'Chat', MessagesSquare], ['/teams', 'Teams', Users], ['/meetings', 'Meetings', Video],
@@ -28,6 +28,22 @@ export function Workspace() {
   const act = useFeedback()
   const [query, setQuery] = useState('')
   const search = useRef(null)
+  const workspace = useRef(null)
+  const content = useRef(null)
+  useLayoutEffect(() => {
+    // Mobile keyboards can resize only the visual viewport. Leave pinch zoom alone.
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const resize = () => {
+      if (viewport.scale === 1) workspace.current.style.setProperty('--workspace-height', viewport.height + 'px')
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    return () => viewport.removeEventListener('resize', resize)
+  }, [])
+  useLayoutEffect(() => {
+    content.current.scrollTop = 0
+  }, [location.pathname, location.hash])
   const [onboarding, showOnboarding] = useState(false)
   const [railHidden, setRailHidden] = useState(() => {
     try { return localStorage.getItem('relay.railHidden') === 'true' } catch { return false }
@@ -48,6 +64,23 @@ export function Workspace() {
     return () => window.removeEventListener('keydown', handler)
   }, [])
   const connection = useConnection()
+  const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(() => {
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    const update = () => setDark(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  const refreshId = useRef(0)
+  const refresh = async () => {
+    const request = ++refreshId.current
+    const token = getToken()
+    const response = await api.get('/auth/me').catch(() => null)
+    if (response && request === refreshId.current && token === getToken()) dispatch(setUser(response.data))
+  }
+  useEvent('connect', refresh)
+  useEvent('account:changed', refresh)
+  useEvent('profile:changed', id => { if (id === user.id) refresh() })
   const unread = useUnread()
   const activity = useLoad('/activity/unread')
   useEvent('activity', activity.scheduleReload)
@@ -78,7 +111,7 @@ export function Workspace() {
     try { localStorage.setItem('relay.railHidden', String(hidden)) } catch { /* Keep the current tab usable when storage is unavailable. */ }
   }
 
-  return <div className="workspace" data-theme={user.theme} data-rail-hidden={railHidden}>
+  return <div ref={workspace} className="workspace" data-theme={user.theme === 'system' ? (dark ? 'dark' : 'light') : user.theme} data-rail-hidden={railHidden}>
     <a className="skip" href="#content">Skip to content</a>
     <header className="topbar">
       <MenuDetails className="mobile-navigation">
@@ -102,19 +135,11 @@ export function Workspace() {
         <Search size={17} aria-hidden="true" />
         <input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" aria-keyshortcuts="Control+Shift+K Meta+Shift+K" aria-label="Search workspace" placeholder="Search workspace" />
       </form>
-      <MenuDetails className="profile">
-        <summary aria-label="Account menu"><Avatar user={user} presence /><span>{user.name}</span></summary>
-        <div className="profile-menu">
-          <div className="line"><Avatar user={user} presence /><div><strong>{user.name}</strong><p className="muted">{user.status}</p>{user.statusMessage && <p className="muted status-message">{user.statusMessage}</p>}</div></div>
-          <Link to="/settings" onClick={(event) => { event.currentTarget.closest('details').open = false }}><Settings size={16} /> Settings</Link>
-          <button onClick={(event) => { event.currentTarget.closest('details').open = false; showOnboarding(true) }}>Workspace guide</button>
-          <button onClick={logout}>Sign out</button>
-        </div>
-      </MenuDetails>
+      <ProfileMenu user={user} logout={logout} guide={() => showOnboarding(true)} />
     </header>
     <NotificationBanner user={user} />
     {navigation()}
-    <main id="content" className="content" tabIndex={-1}>
+    <main ref={content} id="content" className="content" tabIndex={-1}>
       {(!user.onboarded || onboarding) && <details className="onboarding" open={onboarding}>
         <summary>Getting started with Relay</summary>
         <div className="stack">

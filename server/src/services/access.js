@@ -3,7 +3,7 @@ import { HttpError } from '../middleware/http.js'
 
 export const same = (left, right) => String(left) === String(right)
 export const includes = (values, value) => values.some((item) => same(item, value))
-export const cardFields = 'name avatar status statusMessage'
+export const cardFields = 'name avatar status statusMessage workLocation'
 export const isChannel = (conversation) => ['channel', 'independent'].includes(conversation.kind)
 
 export async function activeUsers(values) {

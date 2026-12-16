@@ -61,6 +61,10 @@ export function Chat() {
   const list = conversations.data || []
   const summary = list.find((item) => item._id === conversationId)
   const current = detail.data ? { ...summary, ...detail.data, unread: summary?.unread } : summary
+  useEvent('profile:changed', changed => {
+    if (changed === partnerId) detail.scheduleReload()
+    if (list.some(chat => chat.members?.some(member => member?._id === changed))) conversations.scheduleReload()
+  })
   const partnerId = current?.kind === 'direct' && current.members.find((member) => member?._id !== user.id)?._id
   const matched = list.filter((item) => conversationTitle(item, user.id).toLowerCase().includes(search.trim().toLowerCase()))
   useEvent('conversation', (event) => {
@@ -326,15 +330,6 @@ function Thread({ id, current, user, refresh }) {
     return () => window.removeEventListener('resize', resize)
   }, [body])
 
-  useEffect(() => {
-    const viewport = window.visualViewport
-    const thread = scroller.current?.closest('.thread')
-    if (!viewport || !thread) return
-    const resize = () => thread.style.setProperty('--visible-height', viewport.height + 'px')
-    resize()
-    viewport.addEventListener('resize', resize)
-    return () => viewport.removeEventListener('resize', resize)
-  }, [])
   const [readingWindow, setReadingWindow] = useState(() => document.visibilityState === 'visible' && document.hasFocus())
   useEffect(() => {
     const update = () => setReadingWindow(document.visibilityState === 'visible' && document.hasFocus())
@@ -459,13 +454,15 @@ function Thread({ id, current, user, refresh }) {
           {current.members.length} {current.members.length === 1 ? 'member' : 'members'}</button>}
         {group && <button type="button" className="group-count muted" onClick={viewMembers}>{current.members.filter(Boolean).length} members</button>}
         {partner && online === true && <p className="muted chat-presence" role="status" title={partner.status}>
-          <span aria-hidden="true" className="presence-dot online" />
+          <span aria-hidden="true" data-status={partner.status} className="presence-dot online" />
           <span className="chat-presence-text">Online
             {partner.status !== 'Available' && ' · ' + partner.status}
+            {partner.workLocation && ' · ' + partner.workLocation}
             {partner.statusMessage && ' · ' + partner.statusMessage}
           </span>
         </p>}
-        {partner && online === false && partner.lastSeenAt && <LastSeen at={partner.lastSeenAt} />}
+        {partner && online === false && partner.lastSeenAt && <LastSeen at={partner.lastSeenAt} location={partner.workLocation} />}
+        {partner && online !== true && (!partner.lastSeenAt || online === null) && partner.workLocation && <p className="muted chat-presence">{partner.workLocation}</p>}
         </div></div>
       <div className="line desktop-thread-actions">{channelCall && <Link className="channel-join" to={'/meetings/' + channelCall._id}>Join call</Link>}
       {current && [false, true].map((video) => <button key={String(video)} type="button" title={video ? 'Video call' : 'Audio call'} aria-label={video ? 'Video call' : 'Audio call'} onClick={() => call(video)}>{video ? <Video size={17} /> : <Phone size={17} />}</button>)}
