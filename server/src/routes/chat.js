@@ -48,7 +48,7 @@ export function chatRoutes(events) {
         from: Message.collection.name, localField: '_id', foreignField: 'conversation',
         let: { cleared: { $ifNull: ['$clearedAt.' + user, new Date(0)] } },
         pipeline: [{ $match: { ...liveContent(), deletedAt: null, $expr: { $gt: ['$createdAt', '$$cleared'] } } }, { $sort: { _id: -1 } }, { $limit: 1 },
-          { $project: { body: 1, createdAt: 1 } }],
+          { $project: { body: 1, klipyId: 1, createdAt: 1 } }],
         as: 'latest',
       } },
       { $match: { $or: [{ ['clearedAt.' + user]: { $exists: false } }, { 'latest.0': { $exists: true } }] } },
@@ -263,9 +263,10 @@ export function chatRoutes(events) {
   router.post('/conversations/:conversationId/messages', async (req, res) => {
     const input = parse(z.object({
       body: z.string().trim().max(4000).default(''), replyTo: id.optional(),
+      klipyId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).optional(),
       attachments: z.array(id).max(5).default([]), announcement: z.boolean().default(false), priority: z.enum(priorities).optional(),
     }), req.body)
-    if (!input.body && !input.attachments.length) throw new HttpError(400, 'Write a message or attach a file')
+    if (!input.body && !input.attachments.length && !input.klipyId) throw new HttpError(400, 'Write a message or attach a file')
     if (input.replyTo && !await Message.exists({ ...visibleHistory(req.conversation, req.user.id, liveContent()), _id: input.replyTo, conversation: req.conversation.id })) {
       throw new HttpError(400, 'Reply target was not found')
     }
@@ -316,10 +317,10 @@ export function chatRoutes(events) {
   router.post('/conversations/:conversationId/forward', async (req, res) => {
     const { source, message } = parse(z.object({ source: id, message: id }), req.body)
     const sourceChat = await conversationAccess(source, req.user.id)
-    const original = await Message.findOne({ ...visibleHistory(sourceChat, req.user.id, liveContent()), _id: message, conversation: source, deletedAt: null }).select('body')
-    if (!original?.body) throw new HttpError(400, 'Choose a message with text to forward')
+    const original = await Message.findOne({ ...visibleHistory(sourceChat, req.user.id, liveContent()), _id: message, conversation: source, deletedAt: null }).select('body klipyId')
+    if (!original?.body && !original?.klipyId) throw new HttpError(400, 'Choose a message with text or a GIF to forward')
     const body = original.body.replace(/@\{([a-f\d]{24}|all)\}/gi, (_, token) => token.toLowerCase() === 'all' ? '@all' : '@member')
-    const copy = await Message.create({ body, forwarded: true, author: req.user.id, conversation: req.conversation.id })
+    const copy = await Message.create({ body, klipyId: original.klipyId, forwarded: true, author: req.user.id, conversation: req.conversation.id })
     await Conversation.updateOne({ _id: req.conversation.id }, { $set: { updatedAt: new Date() } })
     const audience = await conversationAudience(req.conversation)
     publishNew(events, req, audience, copy)
@@ -347,6 +348,7 @@ export function chatRoutes(events) {
         update.$set = { body: input.body, editedAt: new Date(), mentionsAll: mentions.all, mentionedUsers: [...mentions.people] }
       }
       if (input.remove) update.$set = { deletedAt: new Date(), body: '', attachments: [], pinned: false, reactions: {}, mentionsAll: false, mentionedUsers: [] }
+      if (input.remove && message.klipyId) update.$unset = { klipyId: 1 }
     } else if (input.pinned !== undefined) update.$set = { pinned: input.pinned }
     else if (input.emoji) {
       const key = 'reactions.' + emojis.indexOf(input.emoji)
@@ -431,7 +433,7 @@ function publishNew(events, req, audience, message) {
     id: req.conversation.id, message: message.id, sender: req.user.name,
     kind: isChannel(req.conversation) ? 'channel' : req.conversation.kind, title: req.conversation.title, at: message.createdAt,
     priority: messagePriority(message),
-    preview: message.body.replace(/@\{([a-f\d]{24}|all)\}/gi, (_, token) => token.toLowerCase() === 'all' ? '@all' : '@member').slice(0, 120),
+    preview: message.body.replace(/@\{([a-f\d]{24}|all)\}/gi, (_, token) => token.toLowerCase() === 'all' ? '@all' : '@member').slice(0, 120) || (message.klipyId ? 'Sent a GIF' : ''),
   }
   events.publish(recipients.filter((user) => !mentioned(user)), 'new-message', payload)
   events.publish(recipients.filter(mentioned), 'new-message', { ...payload, mention: true, mentionAll: mentions.all })

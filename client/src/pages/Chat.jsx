@@ -4,6 +4,7 @@ import { BubblePriorityTag, PrioritySelect } from '../components/MessagePriority
 import { useDismissibleMenu } from '../hooks/useDismissibleMenu.js'
 import { GroupDetails, MessageReceipts, Panel } from '../components/ConversationDetails.jsx'
 import { MessageActions } from '../components/MessageActions.jsx'
+import { KlipyMessage, KlipyPicker } from '../components/Klipy.jsx'
 import { readDraft, useMentions } from '../hooks/useMentions.js'
 import { UnreadBadge } from '../components/UnreadBadge.jsx'
 import { LastSeen } from '../components/LastSeen.jsx'
@@ -17,6 +18,7 @@ import { useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, Bold, Code, Copy, Ellipsis, Flag, Forward, Hash, ImagePlus, Info, Italic, MessageCirclePlus, MessagesSquare, Paperclip, Pencil, Phone, Pin, PinOff, Plus, Reply, Search, Send, Smile, Trash2, Video, X } from 'lucide-react'
 import { api } from '../services/api.js'
+import { registerKlipyShare } from '../services/klipy.js'
 import { useLoad } from '../hooks/useLoad.js'
 import { useFeedback } from '../context/feedback.jsx'
 import { useEvent, usePresence, useSocket } from '../context/realtime.jsx'
@@ -115,7 +117,7 @@ export function Chat() {
             : ['group', 'independent'].includes(item.kind) ? <Avatar user={{ _id: item._id, avatar: item.avatar, name: item.title }} />
             : <Avatar user={item.members.find((member) => member?._id !== user.id)} presence={item.kind === 'direct'} />}
           <span className="conversation-copy"><span>{conversationTitle(item, user.id)}</span>
-            {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{([a-f\d]{24}|all)\}/gi, (_, token) => token.toLowerCase() === 'all' ? '@all' : '@member') : 'Attachment'}</small>}</span>
+            {item.latest && <small>{item.latest.body ? item.latest.body.replace(/@\{([a-f\d]{24}|all)\}/gi, (_, token) => token.toLowerCase() === 'all' ? '@all' : '@member') : item.latest.klipyId ? 'GIF' : 'Attachment'}</small>}</span>
           {item.latest && <time dateTime={item.latest.createdAt}>{new Date(item.latest.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>}{item.pinned && <Pin size={14} aria-label="Pinned chat" />}<UnreadBadge className="pill chat-unread-count" aria-label={item.unread + ' unread'} count={item.unread} />
         </Link><ChatMenu conversation={item} reload={conversations.reload}
           onMembers={item.kind === 'group' ? () => navigate('/chat/' + item._id, { state: { members: true } }) : undefined} /></div>)}
@@ -156,6 +158,9 @@ function Thread({ id, current, user, refresh }) {
   const scroller = useRef(null)
   const read = useRef(null)
   const editor = useRef(null)
+  const gifButton = useRef(null)
+  const [gifOpen, setGifOpen] = useState(false)
+  const gifsEnabled = Boolean(import.meta.env.VITE_KLIPY_API_KEY)
   const uploaded = useRef(new WeakMap())
   const [older, setOlder] = useState([])
   const [more, setMore] = useState(null)
@@ -418,6 +423,23 @@ function Thread({ id, current, user, refresh }) {
     }
   }
 
+  async function sendGif(klipyId, query) {
+    if (sending || edit) return
+    setSending(true)
+    try {
+      const sent = await act(() => api.post('/conversations/' + id + '/messages', { klipyId, replyTo: reply?._id, priority }))
+      if (!sent) return
+      setGifOpen(false)
+      gifButton.current?.focus({ preventScroll: true })
+      setReply(null)
+      setPriority('normal')
+      result.reload()
+      void registerKlipyShare(klipyId, query).catch(() => {})
+    } finally {
+      setSending(false)
+    }
+  }
+
   async function call(video) {
     const response = await act(() => api.post('/meetings', { title, video, conversation: id }))
     if (response) navigate('/meetings/' + response.data._id)
@@ -563,17 +585,18 @@ function Thread({ id, current, user, refresh }) {
             <BubblePriorityTag priority={marker} />
             <div className="line message-meta">{showAuthor && !grouped && <strong>{message.author?.name || 'Former member'}</strong>}
               {message.editedAt && <span>Edited</span>}{message.pinned && <span>Pinned</span>}{message.forwarded && <span>Forwarded</span>}</div>
-            {message.replyTo && <blockquote>{original?.body ? <RichMessage text={original.body.slice(0, 120)} members={current?.members} /> : 'Earlier message'}</blockquote>}
+            {message.replyTo && <blockquote>{original?.body ? <RichMessage text={original.body.slice(0, 120)} members={current?.members} /> : original?.klipyId ? 'GIF' : 'Earlier message'}</blockquote>}
             {body && <p className={message.deletedAt ? 'muted' : ''}><span><RichMessage text={body} members={current?.members} /></span>{delivery}</p>}
+            {!message.deletedAt && message.klipyId && <KlipyMessage key={message.klipyId} id={message.klipyId} enabled={gifsEnabled} />}
             {!message.deletedAt && message.attachments.map((file) => file && <FileItem key={file._id} file={file} />)}
             {!body && <p className="message-delivery-only">{delivery}</p>}
             {!message.deletedAt && <>
               <MessageActions emojis={reactions} react={react} actions={[
                 ['Reply', Reply, () => { setEdit(null); setReply(message); editor.current.focus() }],
-                message.body && ['Forward', Forward, () => setForwarding(message)],
+                (message.body || message.klipyId) && ['Forward', Forward, () => setForwarding(message)],
                 message.body && ['Copy message', Copy, () => void act(() => navigator.clipboard.writeText(readDraft(message.body, current?.members).body), 'Message copied')],
                 [message.pinned ? 'Unpin' : 'Pin', message.pinned ? PinOff : Pin, () => modify(message, { pinned: !message.pinned })],
-                message.author?._id === user.id && ['Edit', Pencil, () => { setEdit(message); setReply(null); mentions.load(message.body); editor.current.focus() }],
+                message.author?._id === user.id && (message.body || !message.klipyId) && ['Edit', Pencil, () => { setEdit(message); setReply(null); mentions.load(message.body); editor.current.focus() }],
                 message.author?._id === user.id && ['Delete', Trash2, () => { if (window.confirm('Delete this message?')) void modify(message, { remove: true }) }],
                 ['Report', Flag, () => {
                   const reason = window.prompt('Why are you reporting this message?')?.trim()
@@ -605,7 +628,10 @@ function Thread({ id, current, user, refresh }) {
         <label>Forward to<select defaultValue="" onChange={async (event) => {
           if (!event.target.value) return
           const target = event.target.value
-          if (await act(() => api.post('/conversations/' + target + '/forward', { source: id, message: forwarding._id }), 'Message forwarded')) setForwarding(null)
+          if (await act(() => api.post('/conversations/' + target + '/forward', { source: id, message: forwarding._id }), 'Message forwarded')) {
+            if (forwarding.klipyId) void registerKlipyShare(forwarding.klipyId).catch(() => {})
+            setForwarding(null)
+          }
         }}><option value="" disabled>Choose conversation</option>
           {destinations.data?.map((item) => <option key={item._id} value={item._id}>{conversationTitle(item, user.id)}</option>)}
         </select></label><button type="button" onClick={() => setForwarding(null)}>Cancel forward</button>
@@ -660,8 +686,12 @@ function Thread({ id, current, user, refresh }) {
             </label>)}
           </div>
         </MenuDetails>}
+        {gifsEnabled && !edit && <button type="button" className="klipy-toggle" ref={gifButton}
+          aria-label="Insert GIF" title="Insert GIF" aria-haspopup="dialog" aria-expanded={gifOpen}
+          disabled={sending && !gifOpen} onClick={() => setGifOpen(!gifOpen)}>GIF</button>}
         {!edit && <PrioritySelect value={priority} change={setPriority} canAnnounce={current?.canAnnounce === true} disabled={sending} />}
       </div>
+      {gifOpen && gifsEnabled && !edit && <KlipyPicker trigger={gifButton} dismiss={() => setGifOpen(false)} send={sendGif} sending={sending} />}
       </div>
       {!edit && files.length > 0 && <ul className="attachment-previews line">{files.map((file, index) =>
         <li className="line" key={index}>

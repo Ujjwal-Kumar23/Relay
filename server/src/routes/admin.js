@@ -106,7 +106,10 @@ export function adminRoutes(events) {
     const report = await ActivityLog.findOne({ _id: parse(id, req.params.reportId), action: 'content.report', resolvedAt: null })
     if (!report) throw new HttpError(404, 'Report not found')
     if (remove) {
-      const message = await Message.findByIdAndUpdate(report.target, { deletedAt: new Date(), body: '', attachments: [], pinned: false, reactions: {} })
+      const message = await Message.findByIdAndUpdate(report.target, {
+        $set: { deletedAt: new Date(), body: '', attachments: [], pinned: false, reactions: {} },
+        $unset: { klipyId: 1 },
+      })
       const conversation = message && await Conversation.findById(message.conversation)
       if (conversation) events.publish(await conversationAudience(conversation), 'message', { id: conversation.id })
     }

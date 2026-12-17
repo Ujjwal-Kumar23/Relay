@@ -60,6 +60,7 @@ export const Conversation = model('Conversation', {
 
 export const Message = model('Message', {
   conversation: ref('Conversation'), author: ref('User'), body: { type: String, maxlength: 4000, default: '' },
+  klipyId: { type: String, match: /^[a-zA-Z0-9_-]{1,128}$/ },
   replyTo: ref('Message', false), attachments: [ref('Attachment')], pinned: Boolean,
   editedAt: Date, deletedAt: Date, announcement: Boolean,
   priority: { type: String, enum: priorities, default: 'normal' },
