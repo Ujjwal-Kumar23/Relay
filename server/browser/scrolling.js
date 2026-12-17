@@ -1,3 +1,4 @@
+import { verifySidebar } from './sidebar-checks.js'
 import { deepEqual, equal, ok } from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
@@ -102,13 +103,19 @@ test('workspace scroll regions stay independent on desktop, mobile and short vie
     }
     await page.goto(base + (mobile ? '/' : '/chat/' + room._id))
     await page.locator('.chat-row').first().waitFor()
+    await verifySidebar(page, mobile)
+    const heading = page.locator('.sidebar-heading')
+    const before = await heading.boundingBox()
+    const beforeChrome = await positions()
     const fill = element => {
       for (let i = 0; i < 40; i++) element.parentElement.append(element.cloneNode(true))
     }
     await page.locator('.chat-row').first().evaluate(fill)
-    await page.locator('.inbox-list').evaluate(el => { el.scrollTop = 300 })
-    equal(await page.locator('.inbox-list').evaluate(el => el.scrollTop), 300)
+    await page.locator('.conversation-list').evaluate(el => { el.scrollTop = 300 })
+    equal(await page.locator('.conversation-list').evaluate(el => el.scrollTop), 300)
     await checkRoot()
+    deepEqual(await heading.boundingBox(), before)
+    deepEqual(await positions(), beforeChrome)
     if (mobile) await page.goto(base + '/chat/' + room._id)
     await page.locator('.message-list article').first().waitFor()
     await page.locator('.message-list article').first().evaluate(fill)
@@ -124,7 +131,7 @@ test('workspace scroll regions stay independent on desktop, mobile and short vie
       await history.evaluate(el => { el.scrollTop = 200 })
       equal(await history.evaluate(el => el.scrollTop), 200)
       deepEqual(await positions(), fixed)
-      if (!mobile) equal(await page.locator('.inbox-list').evaluate(el => el.scrollTop), 300)
+      if (!mobile) equal(await page.locator('.conversation-list').evaluate(el => el.scrollTop), 300)
       await checkRoot()
     }
     await page.close()

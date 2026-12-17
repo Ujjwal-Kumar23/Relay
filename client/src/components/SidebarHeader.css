@@ -1,0 +1,58 @@
+.inbox-list .conversation-list {
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.sidebar-heading.line { flex-wrap: nowrap; gap: .4rem; }
+.sidebar-heading .sidebar-search-toggle { margin-inline-start: auto; }
+.sidebar-heading .filter-toggle, .sidebar-header .search button {
+  padding: .35rem;
+  border: 0;
+  color: var(--muted);
+}
+.sidebar-heading .filter-toggle { display: none; }
+.sidebar-heading .filter-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.sidebar-header .search input::-webkit-search-cancel-button { display: none; }
+.sidebar-header .search svg { flex: none; }
+.sidebar-header .search, .sidebar-header .chat-filters { margin-top: .6rem; }
+/* Keep the shared focus outline inside the animated clipping region. */
+.sidebar-header .search { margin-bottom: 5px; }
+.sidebar-header .chat-filters { padding: 5px; }
+.sidebar-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-.45rem);
+  transition: grid-template-rows 320ms, transform 320ms, opacity 320ms, visibility 0s 320ms;
+  transition-timing-function: cubic-bezier(.22, .8, .25, 1);
+}
+.sidebar-reveal > div { min-height: 0; overflow: clip; }
+.sidebar-reveal[data-open=true],
+.inbox-list:has(:focus-visible:not(input)) .sidebar-tabs {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+@media (hover: hover) {
+  .inbox-list:hover .sidebar-tabs {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition-delay: 0s;
+  }
+}
+@media (hover: none), (any-pointer: coarse) {
+  .sidebar-heading .filter-toggle { display: inline-flex; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-reveal { transition: none; transform: none; }
+}

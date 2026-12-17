@@ -1,3 +1,4 @@
+import { SearchField } from '../components/SearchField.jsx'
 import { MenuDetails } from '../components/MenuDetails.jsx'
 import { NotificationBanner } from '../components/NotificationSettings.jsx'
 import { useUnread } from '../hooks/useUnread.js'
@@ -9,7 +10,7 @@ import { useConnection, useEvent } from '../context/realtime.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, CalendarDays, Files, Menu, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Shield, Users, Video } from 'lucide-react'
+import { Bell, CalendarDays, Files, Menu, MessagesSquare, PanelLeftClose, PanelLeftOpen, Shield, Users, Video } from 'lucide-react'
 import { api, getToken, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
 import { useFeedback } from '../context/feedback.jsx'
@@ -132,8 +133,8 @@ export function Workspace() {
         event.preventDefault()
         if (query.trim()) navigate('/search?q=' + encodeURIComponent(query.trim()))
       }}>
-        <Search size={17} aria-hidden="true" />
-        <input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" aria-keyshortcuts="Control+Shift+K Meta+Shift+K" aria-label="Search workspace" placeholder="Search workspace" />
+        <SearchField inputRef={search} value={query} onChange={setQuery} label="Search workspace"
+          aria-keyshortcuts="Control+Shift+K Meta+Shift+K" />
       </form>
       <ProfileMenu user={user} logout={logout} guide={() => showOnboarding(true)} />
     </header>

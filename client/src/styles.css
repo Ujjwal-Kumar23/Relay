@@ -274,7 +274,7 @@ button:has(> svg) { display: inline-flex; align-items: center; justify-content: 
   overflow: auto;
   overscroll-behavior: contain;
 }
-.inbox-list { height: 100%; grid-template-columns: minmax(0, 1fr); }
+.inbox-list { height: 100%; overflow: clip; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 .inbox .thread-welcome { align-content: safe center; }
 .workspace .mobile-links { max-height: calc(var(--workspace-height, 100dvh) - 4rem); overflow: auto; }
 
@@ -337,9 +337,9 @@ body:has(.workspace[data-theme="dark"]) .floating-message-menu { background: #20
   .topbar { gap: .4rem; padding: env(safe-area-inset-top) max(.5rem, env(safe-area-inset-right)) 0 max(.5rem, env(safe-area-inset-left)); z-index: 10; }
   .topbar .wordmark { gap: .25rem; font-size: 1rem; }
   .topbar .relay-mark { width: 1.6rem; height: 1.6rem; }
-  .topbar .search { flex: 1; min-width: 0; padding-inline: .4rem; gap: .15rem; }
-  .topbar .search svg { flex-shrink: 0; }
-  .topbar .search input { font-size: 1rem; padding: .37rem .25rem; }
+  :is(.topbar, .inbox-list) .search { flex: 1; min-width: 0; padding-inline: .4rem; gap: .15rem; }
+  :is(.topbar, .inbox-list) .search svg { flex-shrink: 0; }
+  :is(.topbar, .inbox-list) .search input { font-size: 1rem; padding: .37rem .25rem; }
   .mobile-navigation, .mobile-thread-menu { display: block; position: relative; flex: none; }
   .mobile-navigation summary, .mobile-thread-menu summary { position: relative; display: grid; place-items: center; width: 2.55rem; height: 2.55rem; cursor: pointer; border-radius: .55rem; }
   .mobile-navigation summary::-webkit-details-marker, .mobile-thread-menu summary::-webkit-details-marker { display: none; }

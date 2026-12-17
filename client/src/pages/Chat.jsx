@@ -1,3 +1,4 @@
+import { SidebarHeader } from '../components/SidebarHeader.jsx'
 import { MenuDetails } from '../components/MenuDetails.jsx'
 import { MessageReactions } from '../components/MessageReactions.jsx'
 import { BubblePriorityTag, PrioritySelect } from '../components/MessagePriority.jsx'
@@ -16,7 +17,7 @@ import { FileItem } from '../components/FileItem.jsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowDown, ArrowLeft, Bold, Code, Copy, Ellipsis, Flag, Forward, Hash, ImagePlus, Info, Italic, MessageCirclePlus, MessagesSquare, Paperclip, Pencil, Phone, Pin, PinOff, Plus, Reply, Search, Send, Smile, Trash2, Video, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Bold, Code, Copy, Ellipsis, Flag, Forward, Hash, ImagePlus, Info, Italic, MessageCirclePlus, MessagesSquare, Paperclip, Pencil, Phone, Pin, PinOff, Reply, Search, Send, Smile, Trash2, Video, X } from 'lucide-react'
 import { api } from '../services/api.js'
 import { registerKlipyShare } from '../services/klipy.js'
 import { useLoad } from '../hooks/useLoad.js'
@@ -60,6 +61,10 @@ export function Chat() {
   const [creating, setCreating] = useState(false)
   const [members, setMembers] = useState([])
   const [search, setSearch] = useState('')
+  const scrollList = useRef(null)
+  useLayoutEffect(() => {
+    scrollList.current.scrollTop = 0
+  }, [creating, search, view])
   const list = conversations.data || []
   const summary = list.find((item) => item._id === conversationId)
   const current = detail.data ? { ...summary, ...detail.data, unread: summary?.unread } : summary
@@ -89,29 +94,25 @@ export function Chat() {
 
   return <div className={'inbox' + (conversationId ? ' inbox-selected' : '')}>
     <aside className="inbox-list">
-      <div className="line split"><h1>Chat</h1><button type="button" aria-label="New conversation" onClick={() => setCreating(!creating)}><Plus size={20} /></button></div>
-      <input type="search" placeholder="Filter conversations" aria-label="Filter conversations" value={search} onChange={(event) => setSearch(event.target.value)} />
-      <div className="chat-filters" aria-label="Conversation filters">
-        {Object.entries({ active: 'Chats', pinned: 'Pinned', archived: 'Archived' }).map(([key, label]) =>
-          <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}
-      </div>
-      {creating && <form className="stack card" onSubmit={async (event) => {
-        event.preventDefault()
-        const title = new FormData(event.currentTarget).get('title').trim()
-        const response = await act(() => api.post('/conversations', { title: title || undefined, members }))
-        if (!response) return
-        setView('active')
-        setCreating(false)
-        setMembers([])
-        conversations.reload()
-        navigate('/chat/' + response.data._id)
-      }}>
-        <label>Group name <input name="title" maxLength={100} placeholder="Optional for direct messages" /></label>
-        <People selected={members} onChange={setMembers} />
-        <button className="primary" disabled={!members.length}>Start conversation</button>
-      </form>}
-      <LoadState result={conversations} />
-      <div className="conversation-list">
+      <SidebarHeader search={search} setSearch={setSearch} view={view} setView={setView}
+        toggleCreate={() => setCreating(!creating)} />
+      <div className="conversation-list" ref={scrollList}>
+        {creating && <form className="stack card" onSubmit={async (event) => {
+          event.preventDefault()
+          const title = new FormData(event.currentTarget).get('title').trim()
+          const response = await act(() => api.post('/conversations', { title: title || undefined, members }))
+          if (!response) return
+          setView('active')
+          setCreating(false)
+          setMembers([])
+          conversations.reload()
+          navigate('/chat/' + response.data._id)
+        }}>
+          <label>Group name <input name="title" maxLength={100} placeholder="Optional for direct messages" /></label>
+          <People selected={members} onChange={setMembers} />
+          <button className="primary" disabled={!members.length}>Start conversation</button>
+        </form>}
+        <LoadState result={conversations} />
         {matched.map((item) => <div className={item.unread ? "chat-row unread-chat" : "chat-row"} key={item._id}><Link aria-current={item._id === conversationId ? 'page' : undefined} to={'/chat/' + item._id}>
           {item.kind === 'channel' || item.kind === 'independent' && !item.avatar ? <Hash size={19} />
             : ['group', 'independent'].includes(item.kind) ? <Avatar user={{ _id: item._id, avatar: item.avatar, name: item.title }} />
@@ -121,8 +122,8 @@ export function Chat() {
           {item.latest && <time dateTime={item.latest.createdAt}>{new Date(item.latest.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>}{item.pinned && <Pin size={14} aria-label="Pinned chat" />}<UnreadBadge className="pill chat-unread-count" aria-label={item.unread + ' unread'} count={item.unread} />
         </Link><ChatMenu conversation={item} reload={conversations.reload}
           onMembers={item.kind === 'group' ? () => navigate('/chat/' + item._id, { state: { members: true } }) : undefined} /></div>)}
+        {!conversations.loading && !matched.length && <p className="muted">{search ? 'No matching conversations' : view === 'archived' ? 'No archived conversations' : view === 'pinned' ? 'No pinned conversations' : 'No conversations yet'}</p>}
       </div>
-      {!conversations.loading && !matched.length && <p className="muted">{search ? 'No matching conversations' : view === 'archived' ? 'No archived conversations' : view === 'pinned' ? 'No pinned conversations' : 'No conversations yet'}</p>}
     </aside>
     {conversationId ? <Thread key={conversationId} id={conversationId} current={current} user={user} refresh={() => { conversations.reload(); detail.reload() }} />
       : <div className="thread-welcome"><MessagesSquare size={40} /><Empty title="Your conversations">Select a conversation or start a new one.</Empty>

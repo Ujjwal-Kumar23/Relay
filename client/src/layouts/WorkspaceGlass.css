@@ -112,9 +112,9 @@
   box-shadow: inset 0 -1px var(--border);
 }
 .workspace-brand { display: flex; align-items: center; gap: .55rem; flex: none; }
-.workspace .topbar .search { color: var(--muted); background: var(--surface); }
-.workspace .topbar .search input { color: var(--glass-text); }
-.workspace .topbar .search input::placeholder { color: var(--muted); opacity: 1; }
+.workspace :is(.topbar, .inbox-list) .search { color: var(--muted); background: var(--surface); }
+.workspace :is(.topbar, .inbox-list) .search input { color: var(--glass-text); }
+.workspace :is(.topbar, .inbox-list) .search input::placeholder { color: var(--muted); opacity: 1; }
 .workspace .rail-toggle {
   display: none;
   position: relative;
@@ -130,7 +130,7 @@
 .workspace .inbox-list { border: 0; background: var(--surface); }
 .workspace .thread, .workspace .thread-welcome { background: var(--glass-base); }
 .workspace .thread-header, .workspace .composer { background: var(--glass-bar); }
-.workspace .inbox-list > input { background: var(--surface); }
+.workspace .inbox-list .search button { background: transparent; }
 .workspace .thread .message-main { background: var(--glass-received); border-color: var(--message-priority-border, var(--border)); }
 .workspace[data-theme] .thread .sent-message .message-main { background: var(--glass-sent); border-color: var(--message-priority-border, var(--border)); }
 .workspace .chat-row { background: var(--surface); }
