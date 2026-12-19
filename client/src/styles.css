@@ -178,7 +178,6 @@ button:has(> svg) { display: inline-flex; align-items: center; justify-content: 
 .call-participants ul { padding: .5rem 1.5rem; }
 .incoming-call { position: fixed; right: 1rem; top: 4.6rem; z-index: 9; max-width: calc(100vw - 2rem); width: 22rem; color: #F0F2FC; background: #202638; border: 1px solid #343C50; border-radius: .9rem; padding: 1rem; box-shadow: 0 .9rem 2.5rem #0004; animation: incoming .2s ease-out; }
 .incoming-call .primary { padding: .5rem .85rem; border-radius: .6rem; }
-.incoming-call button { color: #203C35; }
 .call-symbol { display: grid; place-items: center; background: #29423F; color: #72E5BC; width: 2.6rem; height: 2.6rem; border-radius: 50%; }
 @keyframes incoming { from { transform: translateY(-.4rem); opacity: 0; } }
 @media (max-width: 700px) {

@@ -89,7 +89,7 @@ export function ProfileMenu({ user, logout, guide }) {
           {user.statusMessage && <small title={user.statusMessage}>{user.statusMessage}</small>}
         </div></div>
         {items.map(([label, Icon, key, color]) => {
-          const content = <><Icon size={17} color={color} />{label}</>
+          const content = <><Icon size={17} color={color && `color-mix(in srgb, ${color} 65%, var(--overlay-ink))`} />{label}</>
           if (key.startsWith('/')) return <Link key={key} to={key} onClick={close}>{content}</Link>
           const action = { guide, logout }[key]
           return <button key={key} className={key} onClick={() => {

@@ -148,14 +148,14 @@
 .workspace :is(.page:has([aria-label="Calendar view"]), a[href="/calendar"]) { --glass-action: var(--rose); }
 .workspace :is(.page:has([aria-label="Search files"]), .file-item, .attachment-picker, a[href="/files"]) { --glass-action: var(--peach); }
 
-.workspace :is(.primary, [aria-label="New conversation"], .new-channel, .meeting-hub-start, .meeting-hub-action,
+.workspace :is(.primary, button[aria-label="New conversation"], .new-channel, .meeting-hub-start, .meeting-hub-action,
   .file-item button, .attachment-control, .attachment-picker > summary, .chat-filters [aria-pressed="true"],
   .meeting-hub-tabs [aria-selected="true"], .tabs[aria-label="Calendar view"] [aria-pressed="true"]) {
   background-color: var(--glass-action);
   border-color: var(--glass-action);
   color: #131725;
 }
-.workspace :is(.primary, [aria-label="New conversation"], .new-channel, .meeting-hub-start, .composer-send,
+.workspace :is(.primary, button[aria-label="New conversation"], .new-channel, .meeting-hub-start, .composer-send,
   button[aria-label="Video call"], button[aria-label="Audio call"],
   .file-item button, .attachment-control, .attachment-picker > summary, .chat-filters button, .meeting-hub-tabs button,
   .tabs[aria-label="Calendar view"] button, .meeting-hub-action):is(:hover, :focus-visible, :focus-within) {

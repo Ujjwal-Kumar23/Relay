@@ -1,19 +1,33 @@
 /* A single compositor layer lives below anchored menus and the browser's modal top layer.
    The call room is a separate stacking context, so it owns the layer while mounted. */
+/* Body tokens also reach decisions and menus portaled outside .workspace. */
 body {
   --overlay-wash: rgba(230, 235, 250, .12);
   --overlay-surface: rgba(255, 255, 255, .86);
   --overlay-edge: rgba(111, 130, 167, .23);
   --overlay-ink: #29334b;
+  --overlay-secondary: #78839d;
+  /* The light secondary alone is below 4.5:1 for small text on white. */
+  --overlay-hint: #596681;
+  --overlay-field: #fff;
+  --overlay-border: #dfe3ef;
+  --overlay-scheme: light;
+  --overlay-accent: #237a5d;
   --overlay-shadow: 0 16px 48px #20345420, 0 3px 10px #2034540b;
   --overlay-depth: 14;
   --popup-depth: 18;
 }
-body:has(.workspace[data-theme="dark"]) {
+body:has(.workspace[data-theme="dark"], .room[data-theme="dark"]) {
   --overlay-wash: rgba(10, 15, 30, .12);
   --overlay-surface: rgba(38, 45, 65, .86);
   --overlay-edge: rgba(208, 222, 255, .19);
   --overlay-ink: #f0f2fc;
+  --overlay-secondary: #a8b0c7;
+  --overlay-hint: var(--overlay-secondary);
+  --overlay-field: #202638;
+  --overlay-border: #41495d;
+  --overlay-scheme: dark;
+  --overlay-accent: #72e5bc;
   --overlay-shadow: 0 18px 52px #060b1a52, 0 4px 12px #060b1a1a;
 }
 .relay-veil, .room::before {
@@ -55,18 +69,39 @@ body :is(dialog, details.relay-menu > :not(summary), .priority-menu, .floating-m
   .mention-options, .klipy-picker, .room-popup, .room-panel[data-open=true], .incoming-call, [data-relay-popover]) {
   z-index: var(--popup-depth);
   background: var(--overlay-surface) !important;
-  color: var(--overlay-ink);
   border: 1px solid var(--overlay-edge);
   box-shadow: var(--overlay-shadow);
   backdrop-filter: none !important;
   overscroll-behavior: contain;
+  color-scheme: var(--overlay-scheme);
+  color: var(--overlay-ink);
+  --muted: var(--overlay-secondary);
+  --surface: var(--overlay-field);
+  --border: var(--overlay-border);
+  --accent: var(--overlay-accent);
+
+  & :is(small, .muted) { color: var(--overlay-hint); }
+  & :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), textarea, select) {
+    color: var(--overlay-ink);
+    background-color: var(--overlay-field);
+    border-color: var(--overlay-border);
+    &::placeholder { color: var(--overlay-hint); opacity: 1; }
+  }
+  & :is(input[type=checkbox], input[type=radio]) { accent-color: var(--overlay-accent); }
+  & button:disabled { opacity: 1; cursor: not-allowed; }
+  & button.primary:disabled {
+    background: color-mix(in srgb, var(--overlay-accent) 25%, #dfe3ef);
+    color: #29334b;
+    border-color: transparent;
+  }
 }
 body [data-relay-popover] { position: relative; }
 body .room-panel[data-open=true] { z-index: 17; }
 body .room-popup { z-index: 19; }
 body:has(dialog:modal) { overscroll-behavior: none; }
 body .workspace dialog::backdrop, body dialog::backdrop { background: transparent; }
-body .toast { z-index: 30; }
+body .toast { z-index: 30; color: #f0f2fc; }
+body .toast button { background: #fff; }
 body dialog.decision {
   margin: auto;
   width: min(26rem, calc(100vw - 2rem));
@@ -75,8 +110,6 @@ body dialog.decision {
   border-radius: 26px;
   overflow: auto;
   overflow-wrap: anywhere;
-  --surface: var(--overlay-surface);
-  --border: var(--overlay-edge);
   --hover: #8eacc528;
 }
 .decision > form, .decision.conversation-panel > section { padding: 1.45rem; gap: 1rem; }
