@@ -7,7 +7,7 @@ const messages = {
   error: 'Unable to check name availability. Edit the name to try again.',
 }
 
-export function NameAvailability({ status }) {
-  return <small id="name-availability" hidden={!status} className={status === 'taken' || status === 'error' ? 'error' : 'muted'}
+export function NameAvailability({ status, id = 'name-availability' }) {
+  return <small id={id} hidden={!status} className={status === 'taken' || status === 'error' ? 'error' : 'muted'}
     role="status">{messages[status]}</small>
 }

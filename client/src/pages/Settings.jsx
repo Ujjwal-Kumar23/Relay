@@ -14,7 +14,8 @@ import { nameTaken } from '../../../shared/user-name.mjs'
 export function Settings() {
   const retention = useLoad('/retention').data
   const user = useSelector((state) => state.account.user)
-  const [name, setName] = useState(user.name)
+  const [draftName, setName] = useState(null)
+  const name = draftName ?? user.name
   const nameChanged = name !== user.name
   const nameAvailability = useNameAvailability(name, nameChanged ? '/auth/me/name-availability' : null)
   const canSaveName = !nameChanged || nameAvailability.status === 'available'
@@ -36,7 +37,7 @@ export function Settings() {
           const image = event.target.files[0]
           if (!image) return
           const response = await act(() => api.put('/auth/me/avatar', image, { headers: { 'Content-Type': image.type } }), 'Profile image saved')
-          if (response) dispatch(setUser({ ...response.data, avatar: response.data.avatar + '?v=' + Date.now() }))
+          if (response) dispatch(setUser(response.data))
         }} /></label>
       </div>
       <form className="stack" onSubmit={async (event) => {
@@ -50,7 +51,7 @@ export function Settings() {
           throw error
         }), 'Preferences saved')
         if (response) {
-          setName(response.data.name)
+          setName(null)
           dispatch(setUser(response.data))
         }
       }}>

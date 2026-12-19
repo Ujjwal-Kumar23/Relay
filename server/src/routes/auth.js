@@ -24,7 +24,7 @@ const profile = z.object({
   name: z.string().max(4096).optional(), status: z.enum(['Available', 'Busy', 'Away', 'Do Not Disturb', 'Be right back', 'Appear offline']).optional(),
   theme: z.enum(['light', 'dark', 'system']).optional(), notifications: z.boolean().optional(), emailNotifications: z.boolean().optional(),
   statusMessage: z.string().trim().max(120).optional(), onboarded: z.literal(true).optional(),
-  statusDuration: duration.optional(), statusMessageDuration: duration.optional(),
+  statusDuration: duration.optional(), statusMessageDuration: duration.or(z.literal('keep')).optional(),
   workLocation: z.enum(['', 'Office', 'Remote', 'Other location']).optional(),
   workLocationDuration: z.enum(['today', 'week', 'never']).optional(),
   offset: z.number().int().min(-840).max(720).optional(),
@@ -140,7 +140,7 @@ export function authRoutes(auth, sendReset, onSessionRevoked = () => {}, verific
       const length = fields[key + 'Duration']
       if (length && fields[key] === undefined) throw new HttpError(400, 'Missing profile value')
       if (fields[key] !== undefined && (length || fields[key] !== req.user[key])) {
-        fields[key + 'Until'] = fields[key] ? deadline(length, fields.offset) : null
+        if (!fields[key] || length !== 'keep') fields[key + 'Until'] = fields[key] ? deadline(length, fields.offset) : null
       }
       delete fields[key + 'Duration']
     }
@@ -153,8 +153,9 @@ export function authRoutes(auth, sendReset, onSessionRevoked = () => {}, verific
   })
   router.put('/me/avatar', raw({ type: 'image/*', limit: '1mb' }), async (req, res) => {
     const mime = await detectImage(Buffer.isBuffer(req.body) ? req.body : null)
-    const avatar = '/auth/avatars/' + req.user.id
+    const avatar = '/auth/avatars/' + req.user.id + '?v=' + Date.now()
     await User.updateOne({ _id: req.user.id }, { avatar, avatarData: req.body, avatarMime: mime })
+    profileChanged(req.user, ['avatar'])
     res.json({ ...publicUser(req.user), avatar })
   })
   router.get('/avatars/:userId', async (req, res) => {

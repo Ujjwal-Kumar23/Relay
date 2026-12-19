@@ -18,6 +18,10 @@ test('retention hides expired content, reports impact and removes only eligible 
   const register = async (name) => (await call('/auth/register', { method: 'POST',
     body: { name, email: name + '@example.test', password: 'test-isolated-password' } })).json()
   const [a, b, outside] = await Promise.all(['first', 'second', 'outside'].map(register))
+  const portrait = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1cQAAAAASUVORK5CYII=', 'base64')
+  const profile = await (await call('/auth/me/avatar', {
+    method: 'PUT', token: a.token, body: new Blob([portrait], { type: 'image/png' }),
+  })).json()
   const conversation = await Conversation.create({ kind: 'direct', creator: a.user.id, members: [a.user.id, b.user.id] })
   const old = new Date(Date.now() - 7_200_000)
   const fresh = new Date()
@@ -100,6 +104,10 @@ test('retention hides expired content, reports impact and removes only eligible 
   equal(await Meeting.countDocuments({ _id: { $in: [upcoming.id, scheduled.id, legacy.id] } }), 3)
   equal(await Meeting.countDocuments({ _id: completed.id }), 0)
   equal(await User.countDocuments(), 3)
+  const account = await (await call('/auth/me', { token: a.token })).json()
+  equal(account.name, a.user.name)
+  equal(account.avatar, profile.avatar)
+  deepEqual(Buffer.from(await (await call(account.avatar, { token: a.token })).arrayBuffer()), portrait)
   ok(await Team.exists({ _id: team.id }))
   ok(await ActivityLog.exists({ _id: audit.id }))
   equal((await Message.collection.indexes()).find(({ name }) => name === 'retention_message_created').expireAfterSeconds, 3600)

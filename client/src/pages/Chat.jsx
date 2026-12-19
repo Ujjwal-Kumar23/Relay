@@ -71,7 +71,7 @@ export function Chat() {
   const summary = list.find((item) => item._id === conversationId)
   const current = detail.data ? { ...summary, ...detail.data, unread: summary?.unread } : summary
   useEvent('profile:changed', changed => {
-    if (changed === partnerId) detail.scheduleReload()
+    if (current?.members?.some(member => member?._id === changed)) detail.scheduleReload()
     if (list.some(chat => chat.members?.some(member => member?._id === changed))) conversations.scheduleReload()
   })
   const partnerId = current?.kind === 'direct' && current.members.find((member) => member?._id !== user.id)?._id

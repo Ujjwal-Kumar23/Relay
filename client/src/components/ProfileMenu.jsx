@@ -7,10 +7,11 @@ import { Avatar } from './Avatar.jsx'
 import { api } from '../services/api.js'
 import { useFeedback } from '../context/feedback.jsx'
 import { setUser } from '../store/index.js'
+import { MyProfile } from './MyProfile.jsx'
 import './ProfileMenu.css'
 
 const items = [
-  ['My profile', UserRound, '/settings#profile', '#818cf8'],
+  ['My profile', UserRound, 'myProfile', '#818cf8'],
   ['Set availability', CircleCheck, 'status', '#14b889'],
   ['Set work location', MapPin, 'workLocation', '#4296ed'],
   ['Set status message', MessageSquareText, 'statusMessage', '#aa76ed'],
@@ -30,6 +31,7 @@ const options = {
 }
 
 export function ProfileMenu({ user, logout, guide }) {
+  const [showProfile, setShowProfile] = useState(false)
   const dispatch = useDispatch()
   const act = useFeedback()
   const panel = useRef(null)
@@ -78,7 +80,8 @@ export function ProfileMenu({ user, logout, guide }) {
     rows[(index + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus()
   }
 
-  return <MenuDetails className="profile" onToggle={event => { if (event.currentTarget.open) setPage('') }} onKeyDown={keyboard}>
+  return <>
+  <MenuDetails className="profile" onToggle={event => { if (event.currentTarget.open) setPage('') }} onKeyDown={keyboard}>
     <summary aria-label="Account menu"><Avatar user={user} presence /><span>{user.name}</span></summary>
     <div className="profile-menu account-panel" ref={panel}>
       {!page ? <>
@@ -91,7 +94,7 @@ export function ProfileMenu({ user, logout, guide }) {
         {items.map(([label, Icon, key, color]) => {
           const content = <><Icon size={17} color={color && `color-mix(in srgb, ${color} 65%, var(--overlay-ink))`} />{label}</>
           if (key.startsWith('/')) return <Link key={key} to={key} onClick={close}>{content}</Link>
-          const action = { guide, logout }[key]
+          const action = { guide, logout, myProfile: () => setShowProfile(true) }[key]
           return <button key={key} className={key} onClick={() => {
             if (action) {
               panel.current.closest('details').querySelector('summary').focus({ preventScroll: true })
@@ -132,4 +135,6 @@ export function ProfileMenu({ user, logout, guide }) {
       </div>}
     </div>
   </MenuDetails>
+  {showProfile && <MyProfile user={user} close={() => setShowProfile(false)} />}
+  </>
 }
