@@ -1,3 +1,4 @@
+import { useDecision } from '../context/overlays.jsx'
 import { SearchField } from '../components/SearchField.jsx'
 import { MenuDetails } from '../components/MenuDetails.jsx'
 import { NotificationBanner } from '../components/NotificationSettings.jsx'
@@ -22,6 +23,7 @@ const destinations = [
 ]
 
 export function Workspace() {
+  const ask = useDecision()
   const user = useSelector((state) => state.account.user)
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -100,6 +102,7 @@ export function Workspace() {
   const menuCount = (unread?.total || 0) + (activity.data?.unread || 0)
 
   async function logout() {
+    if (!await ask('Sign out?', 'You will need to sign in again on this device.', 'Sign out')) return
     if (!await act(() => api.post('/auth/logout'))) return
     setToken(null)
     dispatch(setUser(null))

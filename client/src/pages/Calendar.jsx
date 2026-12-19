@@ -1,3 +1,5 @@
+import { GlassPopover } from '../components/GlassPopover.jsx'
+import { useDecision } from '../context/overlays.jsx'
 import { useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
@@ -11,6 +13,7 @@ import { MeetingLink } from './Meetings.jsx'
 import { addDays, dayKey, localInput, viewDays } from '../utils/calendar.js'
 
 export function Calendar() {
+  const ask = useDecision()
   const user = useSelector((state) => state.account.user)
   const act = useFeedback()
   const [anchor, setAnchor] = useState(new Date())
@@ -42,8 +45,8 @@ export function Calendar() {
   const currentDay = dayKey(new Date())
 
   return <section className="page">
-    <div className="line split"><h1>Calendar</h1><button className="primary" onClick={() => setEditor(editor ? null : {})}>{editor ? 'Close form' : 'Schedule meeting'}</button></div>
-    {editor && <MeetingForm key={editor._id || selectedDay} meeting={editor} user={user} selectedDay={selectedDay} save={async (fields) => {
+    <div className="line split"><h1>Calendar</h1><button className="primary schedule-toggle" onClick={() => setEditor(editor ? null : {})}>{editor ? 'Close form' : 'Schedule meeting'}</button></div>
+    {editor && <MeetingForm key={editor._id || selectedDay} meeting={editor} dismiss={() => setEditor(null)} user={user} selectedDay={selectedDay} save={async (fields) => {
       const response = await act(() => editor._id ? api.patch('/meetings/' + editor._id, fields) : api.post('/meetings', fields), 'Meeting saved')
       if (!response) return
       const date = new Date(response.data.startsAt)
@@ -77,7 +80,7 @@ export function Calendar() {
           <span className="muted">{meeting.cancelled ? 'Cancelled' : new Date(meeting.startsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></div>
         {!meeting.cancelled && new Date(meeting.endsAt) > new Date() && (meeting.owner === user.id
           ? <div className="line"><button onClick={() => setEditor(meeting)}>Edit</button><button onClick={async () => {
-            if (window.confirm('Cancel this meeting?') && await act(() => api.patch('/meetings/' + meeting._id, { cancelled: true }), 'Meeting cancelled')) reload()
+            if (await ask('Cancel meeting?', 'Cancel this meeting for all attendees?', 'Cancel meeting', { danger: true }) && await act(() => api.patch('/meetings/' + meeting._id, { cancelled: true }), 'Meeting cancelled')) reload()
           }}>Cancel meeting</button></div>
           : <label className="line">Your response<select value={meeting.responses?.[user.id] || ''} onChange={async (event) => {
             if (await act(() => api.put('/meetings/' + meeting._id + '/rsvp', { response: event.target.value }))) reload()
@@ -90,12 +93,12 @@ export function Calendar() {
   </section>
 }
 
-function MeetingForm({ meeting, user, selectedDay, save }) {
+function MeetingForm({ meeting, user, selectedDay, save, dismiss }) {
   const act = useFeedback()
   const [people, setPeople] = useState((meeting.participants || []).map((person) => person?._id).filter((id) => id && id !== user.id))
   const start = meeting.startsAt || selectedDay + 'T09:00'
   const end = meeting.endsAt || selectedDay + 'T09:30'
-  return <form className="card stack" onSubmit={(event) => {
+  return <GlassPopover as="form" trigger=".schedule-toggle" dismiss={dismiss} aria-label="Meeting editor" className="card stack" onSubmit={(event) => {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     void act(() => save({ title: values.get('title'), video: values.has('video'), lobby: values.has('lobby'), reminderMinutes: Number(values.get('reminder')), startsAt: new Date(values.get('start')).toISOString(),
@@ -113,5 +116,5 @@ function MeetingForm({ meeting, user, selectedDay, save }) {
     </select></label>
     <People selected={people} onChange={setPeople} legend="Invite participants" />
     <button className="primary" disabled={people.length > 5}>Save meeting</button>
-  </form>
+  </GlassPopover>
 }

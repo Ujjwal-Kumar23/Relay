@@ -41,7 +41,7 @@ export function FileItem({ file }) {
       {canPreview && <button type="button" aria-label={'Preview ' + file.name} onClick={() => open(true)}><Eye size={17} /></button>}
       <button type="button" aria-label={'Download ' + file.name} onClick={() => open(false)}><Download size={17} /></button>
     </div>
-    {preview && <dialog className="file-preview stack" ref={setDialog} onClose={() => setPreview(null)}>
+    {preview && <dialog className="file-preview stack" aria-label={file.name} closedby="any" ref={setDialog} onClose={() => setPreview(null)}>
       <div className="line split"><strong>{file.name}</strong><form method="dialog"><button>Close preview</button></form></div>
       {file.mime === 'application/pdf' ? <iframe src={preview} title={file.name} /> : file.mime.startsWith('audio/') ? <audio controls src={preview} aria-label={file.name} /> : <img src={preview} alt={file.name} />}
     </dialog>}

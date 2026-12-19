@@ -1,3 +1,5 @@
+import { GlassPopover } from '../components/GlassPopover.jsx'
+import { useDecision } from '../context/overlays.jsx'
 import { SidebarHeader } from '../components/SidebarHeader.jsx'
 import { MenuDetails } from '../components/MenuDetails.jsx'
 import { MessageReactions } from '../components/MessageReactions.jsx'
@@ -97,7 +99,8 @@ export function Chat() {
       <SidebarHeader search={search} setSearch={setSearch} view={view} setView={setView}
         toggleCreate={() => setCreating(!creating)} />
       <div className="conversation-list" ref={scrollList}>
-        {creating && <form className="stack card" onSubmit={async (event) => {
+        {creating && <GlassPopover as="form" aria-label="New conversation" trigger=".sidebar-heading [aria-label='New conversation']"
+          dismiss={() => setCreating(false)} className="stack card" onSubmit={async (event) => {
           event.preventDefault()
           const title = new FormData(event.currentTarget).get('title').trim()
           const response = await act(() => api.post('/conversations', { title: title || undefined, members }))
@@ -111,7 +114,7 @@ export function Chat() {
           <label>Group name <input name="title" maxLength={100} placeholder="Optional for direct messages" /></label>
           <People selected={members} onChange={setMembers} />
           <button className="primary" disabled={!members.length}>Start conversation</button>
-        </form>}
+        </GlassPopover>}
         <LoadState result={conversations} />
         {matched.map((item) => <div className={item.unread ? "chat-row unread-chat" : "chat-row"} key={item._id}><Link aria-current={item._id === conversationId ? 'page' : undefined} to={'/chat/' + item._id}>
           {item.kind === 'channel' || item.kind === 'independent' && !item.avatar ? <Hash size={19} />
@@ -143,6 +146,7 @@ function ChannelTeamMembers({ team, close }) {
 }
 
 function Thread({ id, current, user, refresh }) {
+  const ask = useDecision()
   const result = useLoad('/conversations/' + id + '/messages')
   const policy = useLoad('/retention').data
   const [now, setNow] = useState(Date.now)
@@ -512,11 +516,13 @@ function Thread({ id, current, user, refresh }) {
       setAtBottom(scrollHeight - scrollTop - clientHeight < 48)
     }}>
       {policy?.enabled && <p className="retention-notice muted">Messages and attachments are automatically deleted after {policy.hours} hours.</p>}
-      {information && !group && <section className="card stack">
+      {information && !group && <GlassPopover className="card stack" trigger=".mobile-thread-menu summary"
+        aria-label="Conversation information" dismiss={() => setInformation(false)}>
         <div className="line split"><strong>Conversation information</strong><button type="button" aria-label="Close information" onClick={() => setInformation(false)}><X size={16} /></button></div>
         <p>{current?.members.filter(Boolean).map((member) => member.name).join(', ')}</p>
-      </section>}
-      {searchOpen && <section className="card stack chat-search">
+      </GlassPopover>}
+      {searchOpen && <GlassPopover className="card stack chat-search" aria-label="Find messages"
+        trigger={desktop ? ".desktop-thread-actions [aria-label='Search conversation']" : '.mobile-thread-menu summary'} dismiss={() => setSearchOpen(false)}>
         <form role="search" className="line" onSubmit={(event) => {
           event.preventDefault()
           setTerm(new FormData(event.currentTarget).get('term').trim())
@@ -524,7 +530,7 @@ function Thread({ id, current, user, refresh }) {
         <LoadState result={searchResults} />
         {searchResults.data?.length === 0 && <p className="muted">No matching messages</p>}
         {searchResults.data?.map((message) => <article className="stack" key={message._id}><strong>{message.author?.name} · {time(message.createdAt)}</strong><p>{<RichMessage text={message.body} members={current?.members} />}</p></article>)}
-      </section>}
+      </GlassPopover>}
       <LoadState result={result} />
       {messages.length > 0 && (more ?? result.data?.more) && <button onClick={async () => {
         const response = await act(() => api.get('/conversations/' + id + '/messages?before=' + messages[0]._id))
@@ -598,9 +604,9 @@ function Thread({ id, current, user, refresh }) {
                 message.body && ['Copy message', Copy, () => void act(() => navigator.clipboard.writeText(readDraft(message.body, current?.members).body), 'Message copied')],
                 [message.pinned ? 'Unpin' : 'Pin', message.pinned ? PinOff : Pin, () => modify(message, { pinned: !message.pinned })],
                 message.author?._id === user.id && (message.body || !message.klipyId) && ['Edit', Pencil, () => { setEdit(message); setReply(null); mentions.load(message.body); editor.current.focus() }],
-                message.author?._id === user.id && ['Delete', Trash2, () => { if (window.confirm('Delete this message?')) void modify(message, { remove: true }) }],
-                ['Report', Flag, () => {
-                  const reason = window.prompt('Why are you reporting this message?')?.trim()
+                message.author?._id === user.id && ['Delete', Trash2, async () => { if (await ask('Delete message?', 'This message will be removed from the conversation.', 'Delete', { danger: true })) void modify(message, { remove: true }) }],
+                ['Report', Flag, async () => {
+                  const reason = await ask('Report message', 'Why are you reporting this message?', 'Send report', { prompt: 'Reason' })
                   if (reason) void act(() => api.post('/reports', { message: message._id, reason }), 'Report sent')
                 }],
               ]} />

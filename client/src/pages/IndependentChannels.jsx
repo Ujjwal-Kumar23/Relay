@@ -1,3 +1,4 @@
+import { useDecision } from '../context/overlays.jsx'
 import { MenuDetails } from '../components/MenuDetails.jsx'
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
@@ -79,6 +80,7 @@ export function IndependentChannels() {
 }
 
 function ChannelDialog({ mode, channel, user, close, reload, show }) {
+  const ask = useDecision()
   const act = useFeedback()
   const [members, setMembers] = useState([])
   const [busy, setBusy] = useState(false)
@@ -144,8 +146,8 @@ function ChannelDialog({ mode, channel, user, close, reload, show }) {
         <li className="line" key={person._id}><Avatar user={person} />
           <span className="roster-name"><strong>{person.name}</strong><small className="muted">{person._id === roster.data.owner ? 'Owner' : 'Member'}</small></span>
           {roster.data.role === 'owner' && person._id !== roster.data.owner && <button type="button" disabled={busy}
-            aria-label={'Remove ' + person.name} onClick={() => {
-              if (window.confirm('Remove ' + person.name + ' from this channel?')) {
+            aria-label={'Remove ' + person.name} onClick={async () => {
+              if (await ask('Remove member?', 'Remove ' + person.name + ' from this channel?', 'Remove', { danger: true })) {
                 void run(() => api.delete(path + '/members/' + person._id), 'Member removed', roster.reload)
               }
             }}>Remove</button>}

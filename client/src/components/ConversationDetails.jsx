@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { DecisionIcon, useDecision } from '../context/overlays.jsx'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MessageCirclePlus, Users, X } from 'lucide-react'
 import { Avatar, fallbackAvatarStyle } from './Avatar.jsx'
@@ -10,17 +11,17 @@ import { api } from '../services/api.js'
 
 export function Panel({ title, close, children, closeLabel = "Close information", dismissible = true, dismissOnBackdrop = true }) {
   const dialog = useRef(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const panel = dialog.current
     panel.showModal()
     return () => { if (panel.open) panel.close() }
   }, [])
-  return <dialog ref={dialog} className="conversation-panel" aria-label={title} onCancel={(event) => {
+  return <dialog ref={dialog} className={dismissOnBackdrop ? "conversation-panel" : "conversation-panel decision"} aria-label={title} onCancel={(event) => {
+    event.preventDefault()
     if (dismissible) close()
-    else event.preventDefault()
   }} onClick={(event) => { if (dismissible && dismissOnBackdrop && event.target === event.currentTarget) close() }}>
     <section className="stack">
-      <header className="line split"><h2>{title}</h2><button type="button" disabled={!dismissible} aria-label={closeLabel} onClick={close}><X size={17} /></button></header>
+      <header className="line split"><h2>{!dismissOnBackdrop && <DecisionIcon action={title.startsWith('Leave') ? 'Leave' : 'Delete'} />}{title}</h2><button type="button" disabled={!dismissible} aria-label={closeLabel} onClick={close}><X size={17} /></button></header>
       {children}
     </section>
   </dialog>
@@ -40,6 +41,7 @@ export function MessageReceipts({ conversation, message, close }) {
 }
 
 export function GroupDetails({ group, user, close, reload }) {
+  const ask = useDecision()
   const [query, setQuery] = useState('')
   const [person, setPerson] = useState('')
   const [adding, setAdding] = useState(false)
@@ -78,7 +80,9 @@ export function GroupDetails({ group, user, close, reload }) {
           {role === 'Administrator' ? 'Remove admin' : 'Make admin'}
         </button>}
         {canManage && member._id !== user.id && (role === 'Member' || (owner && role === 'Administrator')) &&
-          <button type="button" onClick={() => change('remove', member._id)}>Remove</button>}
+          <button type="button" onClick={async () => {
+            if (await ask('Remove member?', 'Remove ' + member.name + ' from this group?', 'Remove', { danger: true })) void change('remove', member._id)
+          }}>Remove</button>}
       </li>
     })}</ul>
     {canManage && <label>Group profile picture<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={async (event) => {
@@ -90,11 +94,11 @@ export function GroupDetails({ group, user, close, reload }) {
       {candidates.data?.filter((candidate) => !members.some((member) => member._id === candidate._id)).map((candidate) =>
         <button type="button" key={candidate._id} onClick={() => change('add', candidate._id)}>Add {candidate.name}</button>)}</div>}
     <div className="line">
-      {!owner && <button type="button" className="danger" onClick={() => {
-        if (window.confirm('Leave this group? You will lose access to its messages.')) void change('leave')
+      {!owner && <button type="button" className="danger" onClick={async () => {
+        if (await ask('Leave group?', 'You will lose access to its messages.', 'Leave', { danger: true })) void change('leave')
       }}>Leave group</button>}
       {canManage && <button type="button" className="danger" onClick={async () => {
-        if (window.confirm('Delete this group for everyone? This cannot be undone in Relay.') &&
+        if (await ask('Delete group for everyone?', 'This cannot be undone in Relay.', 'Delete', { danger: true }) &&
             await act(() => api.delete(base + '/group'), 'Group deleted')) { reload(); navigate('/') }
       }}>Delete group</button>}
     </div>

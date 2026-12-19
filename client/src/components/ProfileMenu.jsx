@@ -93,7 +93,12 @@ export function ProfileMenu({ user, logout, guide }) {
           if (key.startsWith('/')) return <Link key={key} to={key} onClick={close}>{content}</Link>
           const action = { guide, logout }[key]
           return <button key={key} className={key} onClick={() => {
-            if (action) { close(); action(); return }
+            if (action) {
+              panel.current.closest('details').querySelector('summary').focus({ preventScroll: true })
+              close()
+              action()
+              return
+            }
             setValue(user[key] ?? '')
             setDuration('never')
             previous.current = key

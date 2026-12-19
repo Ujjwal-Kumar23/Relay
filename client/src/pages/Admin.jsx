@@ -1,3 +1,4 @@
+import { useDecision } from '../context/overlays.jsx'
 import { Organization } from '../components/Organization.jsx'
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
@@ -15,6 +16,7 @@ export function Admin() {
 }
 
 function Dashboard({ user }) {
+  const ask = useDecision()
   const [view, setView] = useState('users')
   const [query, setQuery] = useState('')
   const stats = useLoad('/admin')
@@ -42,11 +44,11 @@ function Dashboard({ user }) {
       ? <div className="card line split" key={item.id}>
         <div><strong>{item.name}</strong><p className="muted">{item.email}{item.disabled && ' · Disabled'}</p></div>
         {item.id === user.id ? <span className="muted">Your account</span> : <div className="line"><label>Platform role
-          <select value={item.role} onChange={(event) => {
+          <select value={item.role} onChange={async (event) => {
             const role = event.target.value
-            if (window.confirm('Change the platform role for ' + item.name + '?')) void save(() => api.patch('/admin/users/' + item.id, { role }))
+            if (await ask('Change platform role?', 'Set the role for ' + item.name + ' to ' + role + '?', 'Change role')) void save(() => api.patch('/admin/users/' + item.id, { role }))
           }}><option value="user">User</option><option value="admin">Admin</option></select></label>
-          <button onClick={() => { if (window.confirm((item.disabled ? 'Enable ' : 'Disable ') + item.name + '?')) void save(() => api.patch('/admin/users/' + item.id, { disabled: !item.disabled })) }}>
+          <button onClick={async () => { if (await ask(item.disabled ? 'Enable account?' : 'Disable account?', 'Change access for ' + item.name + '?', item.disabled ? 'Enable' : 'Disable', { danger: !item.disabled })) void save(() => api.patch('/admin/users/' + item.id, { disabled: !item.disabled })) }}>
             {item.disabled ? 'Enable' : 'Disable'}</button></div>}
       </div>
       : view === 'teams' ? <div className="card stack" key={item._id}><h2>{item.name}</h2><span className="muted">{item.members} members</span>
@@ -58,7 +60,7 @@ function Dashboard({ user }) {
           <p>{item.actor?.name || 'Former account'} · {item.details || item.target}</p>
           {view === 'reports' && <><blockquote>{item.message?.body || 'Message unavailable'}</blockquote><div className="line">
             <button onClick={() => save(() => api.patch('/admin/reports/' + item._id, { remove: false }))}>Dismiss</button>
-            <button className="danger" onClick={() => { if (window.confirm('Remove this message?')) void save(() => api.patch('/admin/reports/' + item._id, { remove: true })) }}>Remove message</button>
+            <button className="danger" onClick={async () => { if (await ask('Remove message?', 'Remove this reported message from the conversation?', 'Delete', { danger: true })) void save(() => api.patch('/admin/reports/' + item._id, { remove: true })) }}>Remove message</button>
           </div></>}
         </article>)}
   </section>

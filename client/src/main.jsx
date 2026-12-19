@@ -17,6 +17,8 @@ import { Empty } from './components/States.jsx'
 import './styles.css'
 import './layouts/WorkspaceGlass.css'
 import './MicroAnimations.css'
+import './SoftGlass.css'
+import { OverlayProvider } from './context/overlays.jsx'
 
 const Admin = lazy(() => import('./pages/Admin.jsx').then((module) => ({ default: module.Admin })))
 const Activity = lazy(() => import('./pages/Activity.jsx').then((module) => ({ default: module.Activity })))
@@ -74,4 +76,4 @@ function App() {
   </Routes></Suspense>
 }
 
-createRoot(document.getElementById('root')).render(<Provider store={store}><BrowserRouter><FeedbackProvider><App /></FeedbackProvider></BrowserRouter></Provider>)
+createRoot(document.getElementById('root')).render(<Provider store={store}><BrowserRouter><FeedbackProvider><OverlayProvider><App /></OverlayProvider></FeedbackProvider></BrowserRouter></Provider>)

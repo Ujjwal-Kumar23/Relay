@@ -1,3 +1,4 @@
+import { useDecision } from '../context/overlays.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSelector } from 'react-redux'
@@ -151,6 +152,7 @@ function Devices({ call }) {
 }
 
 export function Room({ meeting, user, call, host, control, recording, stage, stop, children }) {
+  const ask = useDecision()
   const socket = useSocket()
   const act = useFeedback()
   const [panel, show] = useState('')
@@ -170,7 +172,7 @@ export function Room({ meeting, user, call, host, control, recording, stage, sto
   useEffect(() => { if (!sharing) switchLayout(null) }, [sharing])
   useEffect(() => {
     const escape = (e) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || document.querySelector('dialog:modal')) return
       if (menu) open('')
       else show('')
     }
@@ -214,7 +216,10 @@ export function Room({ meeting, user, call, host, control, recording, stage, sto
             <div key={p.id} className="room-person"><Avatar user={p}/><div><strong>{p.name}</strong>
               {p.self && ' (You)'}{p.user === meeting.owner && <small>Host</small>}
               {host && !p.self && <div>{['mute', 'remove'].map((action) =>
-                <button key={action} onClick={() => control({ action, target: p.id })}>{action}</button>)}</div>}</div>
+                <button key={action} onClick={async () => {
+                  if (action === 'remove' && !await ask('Remove participant?', 'Remove this participant from the meeting?', 'Remove', { danger: true })) return
+                  control({ action, target: p.id })
+                }}>{action}</button>)}</div>}</div>
               {p.hand && '✋'}{p.muted ? <MicOff aria-label="Muted"/> : <Mic aria-label="Microphone on"/>}
               {p.camera ? <Video aria-label="Camera on"/> : <VideoOff aria-label="Camera off"/>}</div>)}</div>}
           {panel === 'Chat' && <><div className="room-list" role="log">

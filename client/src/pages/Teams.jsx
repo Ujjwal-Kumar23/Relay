@@ -1,3 +1,5 @@
+import { GlassPopover } from '../components/GlassPopover.jsx'
+import { useDecision } from '../context/overlays.jsx'
 import { MenuDetails } from '../components/MenuDetails.jsx'
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
@@ -152,7 +154,7 @@ function TeamChannels({ data, reload }) {
       </li>)}</ul>
       {manages && <button className="new-channel" type="button" onClick={() => setChannelEditor(channelEditor ? null : {})}>
         {channelEditor ? 'Close editor' : <><Plus size={17} />New channel</>}</button>}
-      {channelEditor && <ChannelForm key={channelEditor._id || 'new'} channel={channelEditor} roster={roster} save={async (fields) => {
+      {channelEditor && <ChannelForm key={channelEditor._id || 'new'} channel={channelEditor} dismiss={() => setChannelEditor(null)} roster={roster} save={async (fields) => {
         const response = await act(() => channelEditor._id ? api.patch(path + '/channels/' + channelEditor._id, fields)
           : api.post(path + '/channels', fields), 'Channel saved')
         if (!response) return
@@ -179,6 +181,7 @@ function TeamChannels({ data, reload }) {
 }
 
 function TeamDialog({ team, mode, user, open, close, reload, navigate, active }) {
+  const ask = useDecision()
   const act = useFeedback()
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
@@ -245,8 +248,8 @@ function TeamDialog({ team, mode, user, open, close, reload, navigate, active })
               const value = event.target.value
               void run(() => api.put(path + '/members/' + person._id, { role: value }), 'Role updated')
             }}><option value="admin">Admin</option><option value="member">Member</option></select>}
-            {canRemove && <button type="button" disabled={busy} aria-label={'Remove ' + person.name} onClick={() => {
-              if (window.confirm('Remove ' + person.name + ' from this team?')) void run(() => api.delete(path + '/members/' + person._id), 'Member removed')
+            {canRemove && <button type="button" disabled={busy} aria-label={'Remove ' + person.name} onClick={async () => {
+              if (await ask('Remove member?', 'Remove ' + person.name + ' from this team?', 'Remove', { danger: true })) void run(() => api.delete(path + '/members/' + person._id), 'Member removed')
             }}>Remove</button>}
           </li>
         })}</ul></>}
@@ -281,10 +284,10 @@ function TeamDialog({ team, mode, user, open, close, reload, navigate, active })
     </>}
   </Panel>
 }
-function ChannelForm({ channel, roster, save }) {
+function ChannelForm({ channel, roster, save, dismiss }) {
   const [privacy, setPrivacy] = useState(Boolean(channel.private))
   const [members, setMembers] = useState((channel.members || []).filter((id) => roster.some((user) => user._id === id)))
-  return <form className="stack card" onSubmit={(event) => {
+  return <GlassPopover as="form" trigger=".new-channel" dismiss={dismiss} aria-label="Channel editor" className="stack card" onSubmit={(event) => {
     event.preventDefault()
     return save({ name: new FormData(event.currentTarget).get('name'), private: privacy, members })
   }}>
@@ -292,5 +295,5 @@ function ChannelForm({ channel, roster, save }) {
     <label className="line"><input type="checkbox" checked={privacy} onChange={(event) => setPrivacy(event.target.checked)} /> Private channel</label>
     {privacy && <People roster={roster} selected={members} onChange={setMembers} legend="Channel members" />}
     <button className="primary">Save channel</button>
-  </form>
+  </GlassPopover>
 }

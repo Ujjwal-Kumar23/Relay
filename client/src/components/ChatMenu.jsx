@@ -1,3 +1,4 @@
+import { useDecision } from '../context/overlays.jsx'
 import { MenuDetails } from './MenuDetails.jsx'
 import { Bell, BellOff, Archive, Ellipsis, Pin, PinOff, Trash2, Users } from 'lucide-react'
 import { api } from '../services/api.js'
@@ -11,6 +12,7 @@ export function ChatMenu({ conversation, reload, onMembers, onClear }) {
 }
 
 export function ConversationPreferences({ conversation, reload, onMembers, onClear }) {
+  const ask = useDecision()
   const act = useFeedback()
   async function update(event, fields) {
     event.currentTarget.closest('details').open = false
@@ -32,7 +34,8 @@ export function ConversationPreferences({ conversation, reload, onMembers, onCle
       }}><Users size={16} />View members</button>}
       <button type="button" className="danger" onClick={async (event) => {
         event.currentTarget.closest('details').open = false
-        if (!window.confirm('Delete this chat history from your account? Other members will keep their history.')) return
+        event.currentTarget.closest('details').querySelector('summary').focus({ preventScroll: true })
+        if (!await ask('Delete chat?', 'This clears the history from your account. Other members keep their history.', 'Delete', { danger: true })) return
         if (await act(() => api.delete('/conversations/' + conversation._id + '/history'), 'Chat history cleared')) {
           reload()
           onClear?.()

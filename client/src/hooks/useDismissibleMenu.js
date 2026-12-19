@@ -48,7 +48,9 @@ function stopListening() {
 
 export function registerMenu(menu) {
   // A menu launched from another menu belongs to that branch, even when it is portaled.
-  const parent = menus.findLastIndex(({ panel }) => panel.contains(menu.trigger))
+  // A closed details element may still be registered until its deferred toggle event.
+  // Its replacement must survive that cleanup, even if it reuses the same summary.
+  const parent = menus.findLastIndex(({ panel }) => !panel.matches('details:not([open])') && panel.contains(menu.trigger))
   dismissAfter(parent)
   if (!menus.length) startListening()
   menus.push(menu)

@@ -1,0 +1,106 @@
+/* A single compositor layer lives below anchored menus and the browser's modal top layer.
+   The call room is a separate stacking context, so it owns the layer while mounted. */
+body {
+  --overlay-wash: rgba(230, 235, 250, .12);
+  --overlay-surface: rgba(255, 255, 255, .86);
+  --overlay-edge: rgba(111, 130, 167, .23);
+  --overlay-ink: #29334b;
+  --overlay-shadow: 0 16px 48px #20345420, 0 3px 10px #2034540b;
+  --overlay-depth: 14;
+  --popup-depth: 18;
+}
+body:has(.workspace[data-theme="dark"]) {
+  --overlay-wash: rgba(10, 15, 30, .12);
+  --overlay-surface: rgba(38, 45, 65, .86);
+  --overlay-edge: rgba(208, 222, 255, .19);
+  --overlay-ink: #f0f2fc;
+  --overlay-shadow: 0 18px 52px #060b1a52, 0 4px 12px #060b1a1a;
+}
+.relay-veil, .room::before {
+  position: fixed;
+  inset: 0;
+  z-index: var(--overlay-depth);
+  pointer-events: none;
+  background: var(--overlay-wash);
+  backdrop-filter: blur(4px) saturate(115%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 260ms ease, visibility 0s 260ms;
+}
+.room::before { content: ""; }
+body:has(.room) > .relay-veil { display: none; }
+body:has(dialog[open], .relay-menu[open], .floating-message-menu[data-open=true],
+  .priority-menu[data-open=true], .mention-options, .klipy-picker, .incoming-call,
+  .room-popup, .room-panel[data-open=true], [data-relay-popover]) > .relay-veil,
+body:has(dialog[open], .room-popup, .room-panel[data-open=true]) .room::before {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+/* Don't trap children beneath the veil in their trigger's stacking context. */
+.workspace .topbar:has(.relay-menu[open]),
+.workspace .thread-header:has(.relay-menu[open]),
+.workspace .composer:has(.relay-menu[open], .klipy-picker, .mention-options),
+.workspace .team-menu[open], .room-dock:has(.room-popup) {
+  z-index: auto;
+  backdrop-filter: none;
+}
+.workspace .composer-row:has(.mention-options) {
+  position: relative;
+  z-index: var(--popup-depth);
+  backdrop-filter: none;
+}
+body :is(dialog, details.relay-menu > :not(summary), .priority-menu, .floating-message-menu,
+  .mention-options, .klipy-picker, .room-popup, .room-panel[data-open=true], .incoming-call, [data-relay-popover]) {
+  z-index: var(--popup-depth);
+  background: var(--overlay-surface) !important;
+  color: var(--overlay-ink);
+  border: 1px solid var(--overlay-edge);
+  box-shadow: var(--overlay-shadow);
+  backdrop-filter: none !important;
+  overscroll-behavior: contain;
+}
+body [data-relay-popover] { position: relative; }
+body .room-panel[data-open=true] { z-index: 17; }
+body .room-popup { z-index: 19; }
+body:has(dialog:modal) { overscroll-behavior: none; }
+body .workspace dialog::backdrop, body dialog::backdrop { background: transparent; }
+body .toast { z-index: 30; }
+body dialog.decision {
+  margin: auto;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: 88dvh;
+  padding: 0;
+  border-radius: 26px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  --surface: var(--overlay-surface);
+  --border: var(--overlay-edge);
+  --hover: #8eacc528;
+}
+.decision > form, .decision.conversation-panel > section { padding: 1.45rem; gap: 1rem; }
+.decision :is(form, section) > .line:last-child { justify-content: flex-end; }
+.decision h2 { display: flex; align-items: center; gap: .55rem; }
+.decision-icon { color: #238162; }
+.decision:has(.danger) .decision-icon { color: #c94359; }
+body:has(.workspace[data-theme=dark]) .decision-icon { color: #93e7cc; }
+body:has(.workspace[data-theme=dark]) .decision:has(.danger) .decision-icon { color: #ffacb8; }
+body dialog.decision button.danger {
+  background: linear-gradient(140deg, #ffb7bd, #ff919f);
+  color: #581525;
+  border-color: #ee77884d;
+  font-weight: 650;
+}
+body dialog.decision button.primary { background: #a8efd3; color: #123e32; border-color: transparent; }
+body dialog.decision button:is(.primary, .danger):enabled:hover { filter: brightness(.96); }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open].decision { animation: decision-in 320ms cubic-bezier(.2,.75,.22,1); }
+  @keyframes decision-in {
+    from { opacity: 0; transform: translateY(9px) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .relay-veil, .room::before { transition: none; }
+}
