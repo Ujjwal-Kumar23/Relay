@@ -1,3 +1,4 @@
+import { waitForRelay } from './services/readiness.js'
 import { IncomingCall, Meetings } from './pages/Meetings.jsx'
 import { Teams } from './pages/Teams.jsx'
 import { RealtimeProvider } from './context/realtime.jsx'
@@ -30,7 +31,7 @@ function Protected() {
   useEffect(() => {
     if (!loading && !user && location.pathname !== '/') sessionStorage.setItem('relay.return', location.pathname + location.search)
   }, [loading, user, location.pathname, location.search])
-  if (loading) return <div className="skeleton page" role="status" aria-label="Signing in" />
+  if (loading) return <div className="page" role="status" aria-label="Signing in">Connecting to Relay and restoring your session...</div>
   return user ? <Outlet /> : <Navigate to="/login" replace />
 }
 
@@ -43,7 +44,7 @@ function App() {
     setSessionError(false)
     const token = getToken()
     if (!token) dispatch(setUser(null))
-    else api.get('/auth/me', { signal: controller.signal }).then(({ data }) => {
+    else waitForRelay(controller.signal).then(() => api.get('/auth/me', { signal: controller.signal })).then(({ data }) => {
       if (!controller.signal.aborted && getToken() === token) dispatch(setUser(data))
     }).catch((error) => {
       if (!controller.signal.aborted && getToken() === token && error.response?.status !== 401) setSessionError(true)
@@ -66,7 +67,7 @@ function App() {
     <button onClick={() => { setToken(null); dispatch(setUser(null)); setSessionError(false) }}>Use another account</button>
   </section></main>
   return <Suspense fallback={<div className="skeleton page" role="status" aria-label="Loading page" />}><Routes>
-    {['login', 'register', 'forgot', 'reset'].map((mode) => <Route key={mode} path={mode} element={<AuthPage mode={mode} />} />)}
+    {['login', 'register', 'forgot', 'reset'].map((mode) => <Route key={mode} path={mode} element={<AuthPage key={mode} mode={mode} />} />)}
     <Route element={<Protected />}><Route element={<RealtimeProvider><IncomingCall /><Workspace /></RealtimeProvider>}>
       <Route index element={<Chat />} /><Route path="chat/:conversationId" element={<Chat />} /><Route path="search" element={<Search />} />
       <Route path="teams" element={<Teams />} /><Route path="teams/:teamId" element={<Teams />} /><Route path="meetings" element={<Meetings />} /><Route path="meetings/:meetingId" element={<Meetings />} /><Route path="calendar" element={<Calendar />} /><Route path="files" element={<FilesPage />} /><Route path="activity" element={<Activity />} /><Route path="admin" element={<Admin />} /><Route path="settings" element={<Chat />} />

@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CalendarDays, Eye, EyeOff, LockKeyhole, Mail, MessagesSquare, Send, Users, Video } from 'lucide-react'
+import { waitForRelay } from '../services/readiness.js'
 import { api, errorText, setToken } from '../services/api.js'
 import { setUser } from '../store/index.js'
 import { useNameAvailability } from '../hooks/useNameAvailability.js'
@@ -39,6 +40,9 @@ export function AuthPage({ mode }) {
   const [query] = useSearchParams()
   const [result, setResult] = useState({})
   const [busy, setBusy] = useState(false)
+  const attempt = useRef(null)
+  const [starting, setStarting] = useState(false)
+  useEffect(() => () => attempt.current?.abort(), [])
   const [showPassword, setShowPassword] = useState(false)
   const [name, setName] = useState('')
   const [challenge, setChallenge] = useState(null)
@@ -58,13 +62,22 @@ export function AuthPage({ mode }) {
   async function submit(event) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))
-    if (busy || (registration && (nameAvailability.status !== 'available' || typeof values.name !== 'string' ||
+    if (busy || attempt.current || (registration && (nameAvailability.status !== 'available' || typeof values.name !== 'string' ||
       userNameKey(values.name) !== userNameKey(name)))) return
     setBusy(true)
     setResult({})
     if (mode === 'reset') values.token = new URLSearchParams(hash.slice(1)).get('token') || query.get('token')
+    const controller = new AbortController()
+    attempt.current = controller
+    let timer
     try {
-      const { data } = await api.post('/auth/' + mode, values)
+      if (login) {
+        timer = setTimeout(() => setStarting(true), 800)
+        await waitForRelay(controller.signal)
+        clearTimeout(timer)
+        setStarting(false)
+      }
+      const { data } = await api.post('/auth/' + mode, values, { signal: controller.signal })
       if (data?.token) complete(data)
       else if (registration && data?.verificationId) {
         setRegistrationEmail(data.email)
@@ -73,15 +86,21 @@ export function AuthPage({ mode }) {
       } else if (mode === 'reset') navigate('/login', { replace: true })
       else setResult({ message: data.message })
     } catch (error) {
-      const message = errorText(error)
+      if (controller.signal.aborted) return
+      const message = login && (['ERR_NETWORK', 'ECONNABORTED'].includes(error.code) || error.response?.status >= 500)
+        ? 'Relay could not confirm sign-in. Please try again in a moment.'
+        : errorText(error)
       if (registration && message === nameTaken) nameAvailability.markTaken(values.name)
       else setResult({ error: message })
     } finally {
+      clearTimeout(timer)
+      attempt.current = null
+      setStarting(false)
       setBusy(false)
     }
   }
 
-  const email = <input name="email" type="email" autoComplete="email" defaultValue={registration ? registrationEmail : undefined} required />
+  const email = <input name="email" readOnly={login && busy} type="email" autoComplete="email" defaultValue={registration ? registrationEmail : undefined} required />
   return <main className={emerald ? 'auth-page emerald-login' : 'auth-page'}>
     <div className={emerald ? 'emerald-layout' : 'auth-frame'}>
     {emerald ? <LoginIntro /> : <aside className="auth-intro" aria-label="Relay workspace">
@@ -110,12 +129,13 @@ export function AuthPage({ mode }) {
         </div>}
         {mode !== 'reset' && <label>Email{login ? <span className="emerald-input"><Mail aria-hidden="true" />{email}</span> : email}</label>}
         {mode !== 'forgot' && <label>Password<span className={'password-field' + (login ? ' emerald-input' : '')}>{login && <LockKeyhole aria-hidden="true" />}
-          <input name="password" aria-label="Password" type={showPassword ? 'text' : 'password'} minLength={mode === 'login' ? undefined : 10}
+          <input name="password" readOnly={login && busy} aria-label="Password" type={showPassword ? 'text' : 'password'} minLength={mode === 'login' ? undefined : 10}
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'}
             onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>}
+        {starting && <p role="status" className="emerald-subtitle">Connecting to Relay. The server may be starting up. Sign-in will continue automatically when the server is ready.</p>}
         {result.error && <p className="error" role="alert">{result.error}</p>}
         {result.message && <p role="status">{result.message}</p>}
-        <button className="primary" disabled={busy || (registration && nameAvailability.status !== 'available')}>{busy ? 'Working…' : mode === 'forgot' ? 'Send reset link' : labels[mode]}
+        <button className="primary" disabled={busy || (registration && nameAvailability.status !== 'available')}>{busy ? (login ? (starting ? 'Connecting...' : 'Signing in...') : 'Working\u2026') : mode === 'forgot' ? 'Send reset link' : labels[mode]}
           {login && !busy && <ArrowRight size={17} aria-hidden="true" />}</button>
       </form>
       <div className="auth-links">
