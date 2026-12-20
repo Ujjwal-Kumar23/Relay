@@ -1,3 +1,4 @@
+import { reduceMotion } from '../services/devicePreferences.js'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Avatar } from './Avatar.jsx'
 import { Panel } from './ConversationDetails.jsx'
@@ -16,7 +17,7 @@ export function MessageReactions({ emojis, reactions, members, user, react }) {
     const current = new Set(signature ? signature.split('|') : [])
     const added = previous.current && [...current].some((reaction) => !previous.current.has(reaction))
     previous.current = current
-    if (!added || !badge.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!added || !badge.current || reduceMotion()) return
     const animation = badge.current.animate([
       { scale: '.94' }, { scale: '1.09', offset: .52 }, { scale: '1' },
     ], { duration: 220, easing: 'ease-out' })

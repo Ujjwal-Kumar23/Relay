@@ -12,7 +12,6 @@ import { setUser, store } from './store/index.js'
 import { FeedbackProvider } from './context/feedback.jsx'
 import { Workspace } from './layouts/Workspace.jsx'
 import { AuthPage } from './pages/Auth.jsx'
-import { Settings } from './pages/Settings.jsx'
 import { Empty } from './components/States.jsx'
 import './styles.css'
 import './layouts/WorkspaceGlass.css'
@@ -70,7 +69,7 @@ function App() {
     {['login', 'register', 'forgot', 'reset'].map((mode) => <Route key={mode} path={mode} element={<AuthPage mode={mode} />} />)}
     <Route element={<Protected />}><Route element={<RealtimeProvider><IncomingCall /><Workspace /></RealtimeProvider>}>
       <Route index element={<Chat />} /><Route path="chat/:conversationId" element={<Chat />} /><Route path="search" element={<Search />} />
-      <Route path="teams" element={<Teams />} /><Route path="teams/:teamId" element={<Teams />} /><Route path="meetings" element={<Meetings />} /><Route path="meetings/:meetingId" element={<Meetings />} /><Route path="calendar" element={<Calendar />} /><Route path="files" element={<FilesPage />} /><Route path="activity" element={<Activity />} /><Route path="admin" element={<Admin />} /><Route path="settings" element={<Settings />} />
+      <Route path="teams" element={<Teams />} /><Route path="teams/:teamId" element={<Teams />} /><Route path="meetings" element={<Meetings />} /><Route path="meetings/:meetingId" element={<Meetings />} /><Route path="calendar" element={<Calendar />} /><Route path="files" element={<FilesPage />} /><Route path="activity" element={<Activity />} /><Route path="admin" element={<Admin />} /><Route path="settings" element={<Chat />} />
       <Route path="*" element={<Empty title="Page unavailable" />} />
     </Route></Route>
   </Routes></Suspense>

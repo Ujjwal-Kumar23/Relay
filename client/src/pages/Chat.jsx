@@ -1,3 +1,4 @@
+import { reduceMotion } from '../services/devicePreferences.js'
 import { GlassPopover } from '../components/GlassPopover.jsx'
 import { useDecision } from '../context/overlays.jsx'
 import { SidebarHeader } from '../components/SidebarHeader.jsx'
@@ -317,7 +318,7 @@ function Thread({ id, current, user, refresh }) {
     for (const message of messages) {
       if (!arrivals.current.delete(message._id)) continue
       const element = scroller.current?.querySelector('[data-message-id="' + message._id + '"]')
-      if (!element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) continue
+      if (!element || reduceMotion()) continue
       element.animate([
         { opacity: 0, transform: 'translateY(6px) scale(.97)' },
         { opacity: 1, transform: 'translateY(0) scale(1)' },

@@ -1,3 +1,4 @@
+import { preferences } from '../services/devicePreferences.js'
 import { useDecision } from '../context/overlays.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -46,6 +47,7 @@ function Duration() {
 }
 
 function Tile({ person, speaking, focus }) {
+  const account = useSelector(state => state.account.user.id)
   const video = useRef()
   const { stream, camera, sharing, self, muted, hand, name, connection } = person
   // Tabs opened before deployment send WebRTC frames without camera status.
@@ -53,9 +55,14 @@ function Tile({ person, speaking, focus }) {
   const visible = sharing || (camera ?? hasFrames)
   useEffect(() => {
     const element = video.current
+    const output = preferences(account).audiooutput
+    if (!self && output && element.setSinkId) {
+      // Keep the default output if permission was revoked or the device disconnected.
+      element.setSinkId(output).catch(() => {})
+    }
     element.srcObject = stream ?? null
     return () => { element.srcObject = null }
-  }, [stream])
+  }, [stream, account, self])
   return <figure className="room-tile" data-speaking={speaking} data-focus={focus} data-share={sharing}>
     <video ref={video} autoPlay muted={self} playsInline style={{ opacity: visible ? 1 : 0 }}
       onResize={(event) => setHasFrames(event.currentTarget.videoWidth > 0)} />

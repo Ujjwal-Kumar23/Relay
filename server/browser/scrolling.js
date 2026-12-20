@@ -39,12 +39,12 @@ test('workspace scroll regions stay independent on desktop, mobile and short vie
       })
       deepEqual(state, [0, 0, 0, 0], width + ' ' + page.url())
     }
-    await page.goto(base + '/settings')
+    await page.goto(base + '/settings#profile')
     await page.locator('[name=current]').waitFor()
     if (!mobile) await page.locator('.notification-banner').waitFor()
     await page.locator('#startup-splash').waitFor({ state: 'hidden' })
     const chrome = await positions()
-    await page.mouse.move(width / 2, 450)
+    await page.mouse.move(width / 2 + (mobile ? 0 : 120), 450)
     if (mobile) {
       const session = await page.context().newCDPSession(page)
       const touch = (type, y) => session.send('Input.dispatchTouchEvent', {
@@ -53,16 +53,18 @@ test('workspace scroll regions stay independent on desktop, mobile and short vie
       await touch('touchStart', 690)
       await touch('touchMove', 200)
       await touch('touchEnd')
-      await page.waitForFunction(() => document.querySelector('main').scrollTop > 0)
-      await page.locator('main').evaluate(el => { el.scrollTop = el.scrollHeight })
+      await page.waitForFunction(() => document.querySelector('.settings-content').scrollTop > 0)
+      await page.locator('.settings-content').evaluate(el => { el.scrollTop = el.scrollHeight })
     } else await page.mouse.wheel(0, 4000)
     await page.waitForFunction(() => {
-      const main = document.querySelector('main')
+      const main = document.querySelector('.settings-content')
       return main.scrollTop > 0 && main.scrollHeight - main.clientHeight - main.scrollTop <= 1
     })
     deepEqual(await positions(), chrome)
     ok((await page.locator('[name=password]').boundingBox()).y < 800)
     await checkRoot()
+    await page.keyboard.press('Escape')
+    await page.locator('.settings-window').waitFor({ state: 'hidden' })
     await page.getByLabel('Account menu').click()
     await page.getByRole('button', { name: 'Set work location' }).click()
     await page.getByRole('button', { name: 'Save location' }).click({ trial: true })

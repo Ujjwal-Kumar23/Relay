@@ -1,3 +1,4 @@
+import { reduceMotion } from '../services/devicePreferences.js'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Ellipsis, SmilePlus } from 'lucide-react'
@@ -12,7 +13,7 @@ export function MessageActions({ actions, emojis, react }) {
   useDismissibleMenu({ open: mode, trigger: button, panel: popup, dismiss: () => setMode(null) })
   useEffect(() => {
     if (mode || !shownMode) return
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 230
+    const delay = reduceMotion() ? 0 : 230
     const timer = setTimeout(() => setShownMode(null), delay)
     return () => clearTimeout(timer)
   }, [mode, shownMode])

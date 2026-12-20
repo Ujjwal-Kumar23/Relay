@@ -203,6 +203,7 @@ test('single glass layer, menu input, nested decisions and confirmed message del
     await press(profile)
     await press(page.locator('.profile-menu a[href="/settings#notifications"]'))
     await page.locator('#notifications').waitFor()
+    await escape()
     await hidden()
     await page.close()
   }

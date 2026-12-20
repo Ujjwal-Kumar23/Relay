@@ -1,4 +1,5 @@
-﻿import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { reduceMotion } from '../services/devicePreferences.js'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Camera, CircleCheck, Mail, MapPin, MessageSquareText, Pencil, X } from 'lucide-react'
 import { useDecision } from '../context/overlays.jsx'
@@ -46,7 +47,7 @@ export function MyProfile({ user, close }) {
     if (cancelEdit) return finish()
     const panel = dialog.current
     if (!panel) return
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!reduceMotion()) {
       await panel.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(6px) scale(.98)' }],
         { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})
     }

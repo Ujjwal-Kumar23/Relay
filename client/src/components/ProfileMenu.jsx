@@ -30,7 +30,7 @@ const options = {
   theme: [['light', Sun], ['dark', Moon], ['system', Monitor]],
 }
 
-export function ProfileMenu({ user, logout, guide }) {
+export function ProfileMenu({ user, logout, guide, openSettings }) {
   const [showProfile, setShowProfile] = useState(false)
   const dispatch = useDispatch()
   const act = useFeedback()
@@ -93,7 +93,12 @@ export function ProfileMenu({ user, logout, guide }) {
         </div></div>
         {items.map(([label, Icon, key, color]) => {
           const content = <><Icon size={17} color={color && `color-mix(in srgb, ${color} 65%, var(--overlay-ink))`} />{label}</>
-          if (key.startsWith('/')) return <Link key={key} to={key} onClick={close}>{content}</Link>
+          if (key.startsWith('/')) return <Link key={key} to={key} onClick={event => {
+            event.preventDefault()
+            panel.current.closest('details').querySelector('summary').focus({ preventScroll: true })
+            close()
+            openSettings(key.includes('#') ? 'notifications' : 'appearance')
+          }}>{content}</Link>
           const action = { guide, logout, myProfile: () => setShowProfile(true) }[key]
           return <button key={key} className={key} onClick={() => {
             if (action) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Bell, X } from 'lucide-react'
 import { useDispatch } from 'react-redux'
 import { setUser } from '../store/index.js'
@@ -17,7 +17,8 @@ function useEnableAll(user) {
     const permission = await requestDesktopPermission()
     if (!user.notifications) {
       const response = await act(() => api.patch('/auth/me', { notifications: true }))
-      if (response) dispatch(setUser(response.data))
+      if (!response) return null
+      dispatch(setUser(response.data))
     }
     setNotificationPreferences(user.id, { ...allNotifications, desktop: permission === 'granted' })
     if (permission === 'granted') prepareNotifications()
@@ -25,9 +26,8 @@ function useEnableAll(user) {
   }
 }
 
-export function NotificationBanner({ user }) {
+export function NotificationBanner({ user, openSettings }) {
   const permission = useNotificationPermission()
-  const navigate = useNavigate()
   const banner = usePermissionBanner()
   const enable = useEnableAll(user)
   const [pending, setPending] = useState(false)
@@ -40,23 +40,24 @@ export function NotificationBanner({ user }) {
         setPending(true)
         const result = await enable()
         banner.hide(false)
-        if (result !== 'granted') navigate('/settings#notifications')
+        if (result !== 'granted') openSettings('notifications')
         setPending(false)
       }}>Enable notifications</button>
-      <Link to="/settings#notifications">Customize notifications</Link>
+      <Link to="/settings#notifications" onClick={event => { event.preventDefault(); openSettings('notifications') }}>Customize notifications</Link>
       <button onClick={() => banner.hide(true)}>Never ask on this computer</button>
       <button aria-label="Close notification banner" onClick={() => banner.hide(false)}><X size={17} /></button>
     </div>
   </aside>
 }
 
-export function NotificationSettings({ user }) {
+export function NotificationSettings({ user, onEnabled }) {
   const dispatch = useDispatch()
   const act = useFeedback()
   const options = useNotificationPreferences(user)
   const permission = useNotificationPermission()
   const banner = usePermissionBanner()
   const enable = useEnableAll(user)
+  const [pending, setPending] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [testing, setTesting] = useState(false)
   const [diagnostics, setDiagnostics] = useState([])
@@ -71,14 +72,19 @@ export function NotificationSettings({ user }) {
       } else update({ [key]: checked })
     }} />{label}
   </label>
-  return <section id="notifications" className="card stack settings-card notification-settings">
-    <h2>Notifications</h2>
+  return <section id="notifications" className="stack notification-settings">
+    <h3>Browser alerts</h3>
+    <p className="muted">These controls apply immediately. Cancel does not undo permission, alert or sound changes.</p>
     <p className="muted">Browser permission: <strong>{permission}</strong></p>
     {permission !== 'granted' && <p className="muted">To allow desktop notifications, open the site settings beside the address bar, allow notifications for Relay, then return here.</p>}
     {user.status === 'Do Not Disturb' && <p className="muted">Do Not Disturb silences desktop notifications and sounds.</p>}
     <div className="line">
-      <button type="button" onClick={async () => {
+      <button type="button" disabled={pending} onClick={async () => {
+        setPending(true)
         const result = await enable()
+        setPending(false)
+        if (!result) return setFeedback('Could not enable account notifications. Please retry.')
+        onEnabled()
         setFeedback(result === 'granted' ? 'All notifications enabled.' : 'In-browser notifications enabled. Desktop alerts need browser permission.')
       }}>Enable all notifications</button>
       <button type="button" onClick={() => { update({ master: false, desktop: false, sound: false }); setFeedback('Alerts disabled.') }}>Disable all notifications</button>
@@ -90,8 +96,11 @@ export function NotificationSettings({ user }) {
       {toggle('sound', 'Notification sounds')}
       {toggle('preview', 'Show message preview')}
     </div>
-    <label>Sound tone<select value={user.sound === 'soft' ? 'soft' : 'chime'} onChange={async (event) => {
+    <label>Sound tone<select disabled={pending} value={user.sound === 'soft' ? 'soft' : 'chime'} onChange={async (event) => {
+      setPending(true)
       const response = await act(() => api.patch('/auth/me', { sound: event.target.value }))
+      setPending(false)
+      if (!response) setFeedback('Could not save your sound. Please retry.')
       if (response) dispatch(setUser(response.data))
     }}><option value="soft">Soft</option><option value="chime">Chime</option></select></label>
     <div className="line">

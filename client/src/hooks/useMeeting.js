@@ -1,8 +1,11 @@
+import { preferredInput } from '../services/devicePreferences.js'
+import { useSelector } from 'react-redux'
 import { useEffect, useRef, useState } from 'react'
 import { useSocket } from '../context/realtime.jsx'
 import { api, errorText } from '../services/api.js'
 
 export function useMeeting(meeting, active, onEnd) {
+  const account = useSelector(state => state.account.user.id)
   const socket = useSocket()
   const session = useRef(null)
   const [view, setView] = useState({ peers: [], connecting: true })
@@ -199,7 +202,7 @@ export function useMeeting(meeting, active, onEnd) {
         try {
           if (track) track.enabled = !track.enabled
           else {
-            const camera = await navigator.mediaDevices.getUserMedia({ video: true })
+            const camera = await navigator.mediaDevices.getUserMedia({ video: preferredInput(account, 'videoinput') })
             if (disposed) return camera.getTracks().forEach((item) => item.stop())
             track = camera.getVideoTracks()[0]
             state.stream.addTrack(track)
@@ -242,7 +245,7 @@ export function useMeeting(meeting, active, onEnd) {
       const { data } = await api.get('/ice')
       if (disposed) return
       iceServers = data
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: meeting.video })
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: preferredInput(account, 'audioinput'), video: meeting.video && preferredInput(account, 'videoinput') })
       if (disposed) return stream.getTracks().forEach((track) => track.stop())
       state.stream = stream
       setControls({ muted: false, camera: stream.getVideoTracks().some((track) => track.enabled), sharing: false })
@@ -271,7 +274,7 @@ export function useMeeting(meeting, active, onEnd) {
         track.stop()
       })
     }
-  }, [active, meeting._id, meeting.video, onEnd, socket])
+  }, [account, active, meeting._id, meeting.video, onEnd, socket])
 
   return { ...view, ...controls,
     toggleHand: () => setControls((value) => ({ ...value, hand: !value.hand })),

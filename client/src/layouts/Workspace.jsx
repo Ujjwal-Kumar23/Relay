@@ -1,3 +1,5 @@
+import { Settings } from '../pages/Settings.jsx'
+import { applyMotion, preferences } from '../services/devicePreferences.js'
 import { useDecision } from '../context/overlays.jsx'
 import { SearchField } from '../components/SearchField.jsx'
 import { MenuDetails } from '../components/MenuDetails.jsx'
@@ -29,6 +31,19 @@ export function Workspace() {
   const navigate = useNavigate()
   const location = useLocation()
   const act = useFeedback()
+  const [windowCategory, openSettings] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const direct = location.pathname === '/settings'
+  const category = direct ? location.hash.slice(1) || 'appearance' : windowCategory
+  const theme = preview || user.theme
+  useLayoutEffect(() => {
+    applyMotion(preferences(user.id).reduce)
+    return () => applyMotion(false)
+  }, [user.id])
+  useLayoutEffect(() => {
+    openSettings(null)
+    setPreview(null)
+  }, [location.key])
   const [query, setQuery] = useState('')
   const search = useRef(null)
   const workspace = useRef(null)
@@ -115,7 +130,7 @@ export function Workspace() {
     try { localStorage.setItem('relay.railHidden', String(hidden)) } catch { /* Keep the current tab usable when storage is unavailable. */ }
   }
 
-  return <div ref={workspace} className="workspace" data-theme={user.theme === 'system' ? (dark ? 'dark' : 'light') : user.theme} data-rail-hidden={railHidden}>
+  return <div ref={workspace} className="workspace" data-theme={theme === 'system' ? (dark ? 'dark' : 'light') : theme} data-rail-hidden={railHidden}>
     <a className="skip" href="#content">Skip to content</a>
     <header className="topbar">
       <MenuDetails className="mobile-navigation">
@@ -139,15 +154,15 @@ export function Workspace() {
         <SearchField inputRef={search} value={query} onChange={setQuery} label="Search workspace"
           aria-keyshortcuts="Control+Shift+K Meta+Shift+K" />
       </form>
-      <ProfileMenu user={user} logout={logout} guide={() => showOnboarding(true)} />
+      <ProfileMenu openSettings={openSettings} user={user} logout={logout} guide={() => showOnboarding(true)} />
     </header>
-    <NotificationBanner user={user} />
+    <NotificationBanner openSettings={openSettings} user={user} />
     {navigation()}
     <main ref={content} id="content" className="content" tabIndex={-1}>
       {(!user.onboarded || onboarding) && <details className="onboarding" open={onboarding}>
         <summary>Getting started with Relay</summary>
         <div className="stack">
-          <div className="line"><Link to="/">Start a chat</Link><Link to="/teams">Browse teams</Link><Link to="/settings">Set your availability</Link></div>
+          <div className="line"><Link to="/">Start a chat</Link><Link to="/teams">Browse teams</Link><button onClick={() => openSettings('account')}>Set your availability</button></div>
           <p>Use Ctrl+Shift+K or Command+Shift+K to focus workspace search. Enter sends a chat draft. Shift+Enter starts a new line. Escape closes a focused menu.</p>
           <button onClick={async () => {
             const response = await act(() => api.patch('/auth/me', { onboarded: true }))
@@ -161,5 +176,10 @@ export function Workspace() {
       </div>}
       <WorkspaceError path={location.pathname}><Outlet /></WorkspaceError>
     </main>
+    {category && <Settings key={category} initial={category} preview={setPreview} close={() => {
+      setPreview(null)
+      openSettings(null)
+      if (direct) navigate('/', { replace: true })
+    }} />}
   </div>
 }

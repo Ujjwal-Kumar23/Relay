@@ -1,13 +1,18 @@
+import { reduceMotion } from '../services/devicePreferences.js'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useDismissibleMenu } from '../hooks/useDismissibleMenu.js'
 import { klipyRequest, resolveKlipyGif } from '../services/klipy.js'
 import './Klipy.css'
 
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-const prefersStill = () => motion.matches
+const prefersStill = reduceMotion
 function subscribeMotion(update) {
   motion.addEventListener('change', update)
-  return () => motion.removeEventListener('change', update)
+  window.addEventListener('relay-motion', update)
+  return () => {
+    motion.removeEventListener('change', update)
+    window.removeEventListener('relay-motion', update)
+  }
 }
 
 function Creator({ gif }) {
