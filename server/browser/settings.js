@@ -79,7 +79,10 @@ test('Settings previews and persists preferences without leaving the conversatio
       await dialog.getByRole('heading', { name: category, exact: true }).waitFor()
       if (category === 'Privacy') await dialog.getByText(/Messages and attachments|Automatic deletion/).waitFor()
       if (category === 'Audio & Video') await dialog.getByLabel('Microphone').waitFor()
-      if (category === 'About Relay') await dialog.getByText(/^Build /).waitFor()
+      if (category === 'About Relay') {
+        const build = await dialog.getByText(/^Build /).textContent()
+        if (process.env.EXPECTED_REVISION) equal(build, 'Build ' + process.env.EXPECTED_REVISION)
+      }
     }
     console.log(width, 'categories passed')
   }

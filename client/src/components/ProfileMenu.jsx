@@ -117,7 +117,7 @@ export function ProfileMenu({ user, logout, guide, openSettings }) {
         <button className="back" onClick={() => setPage('')}><ArrowLeft size={17} />{title}</button>
         {page === 'about' ? <div className="relay-info">
           <img src="/relay.svg" width="48" alt="" /><h2>Relay</h2>
-          <small>Build {import.meta.env.VITE_RELAY_VERSION || 'local'}</small>
+          <small>Build {import.meta.env.RELAY_REVISION}</small>
           <p>Chat, share files and meet with your team in one workspace.</p>
           <p><small>Developed by Ujjwal Kumar23</small></p>
         </div> : <>

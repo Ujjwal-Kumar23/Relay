@@ -252,7 +252,7 @@ export function Settings({ initial, preview, close }) {
             {section === 'about' && <div className="settings-about stack">
               <img src="/relay.svg" width="64" height="64" alt="" /><h3>Relay</h3>
               <p>Chat, share files and meet with your team in one workspace.</p>
-              <p>Build {import.meta.env.VITE_RELAY_VERSION || import.meta.env.RELAY_REVISION}</p>
+              <p>Build {import.meta.env.RELAY_REVISION}</p>
               <p>Developed by Ujjwal Kumar23</p>
               {user.department && <p>Department · {user.department}</p>}
             </div>}
