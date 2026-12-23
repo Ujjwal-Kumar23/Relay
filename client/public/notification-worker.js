@@ -27,28 +27,74 @@ worker.addEventListener('message', (event) => {
     event.ports[0]?.postMessage({ source, viewed })
   })())
 })
-worker.addEventListener('notificationclick', (event) => {
-  const data = event.notification.data
-  event.notification.close()
-  if (!validRoute(data?.path) || (data.expiresAt && Date.now() >= data.expiresAt)) return
-  event.waitUntil((async () => {
-    const windows = await worker.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const source = windows.find((client) => client.id === data.source && views.get(client.id)?.account === data.account) ??
-      windows.find((client) => views.get(client.id)?.account === data.account)
-    if (event.action === 'decline') {
-      if (source) source.postMessage({ ...data, action: 'decline' })
-      else for (const client of await worker.clients.matchAll({ type: 'window' })) client.postMessage({ ...data, action: 'decline' })
+
+// View registrations are ephemeral. Ask live pages on every click, including
+// after the browser has stopped and restarted this worker.
+function probe(client, account) {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new worker.MessageChannel()
+    let pending = false
+    function finish(match) {
+      worker.clearTimeout(timer)
+      port1.close()
+      resolve(match)
+    }
+    const timer = worker.setTimeout(() => finish(pending), 1800)
+    port1.onmessage = ({ data }) => {
+      if (data === 'pending') pending = true
+      else finish(data === true)
+    }
+    try { client.postMessage({ type: 'relay-probe', account }, [port2]) }
+    catch { finish(false) }
+  })
+}
+
+const signIns = new Map()
+async function route(data, decline) {
+  // matchAll returns windows in most recently focused order.
+  const windows = (await worker.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+    .filter(client => client.frameType !== 'nested' && new worker.URL(client.url).origin === worker.location.origin)
+  const matches = windows.map(client => probe(client, data.account))
+  for (const [index, candidate] of windows.entries()) {
+    if (!await matches[index]) continue
+    const client = await worker.clients.get(candidate.id)
+    if (!client) continue
+    try {
+      if (!decline) {
+        // Focus can be denied even though the tab can still navigate.
+        try { await client.focus() }
+        catch { if (!await worker.clients.get(client.id)) continue }
+      }
+      client.postMessage({ ...data, action: decline ? 'decline' : 'open' })
+      return
+    } catch { /* Tab closed during dispatch. */ }
+  }
+  if (decline || (data.expiresAt && Date.now() >= data.expiresAt)) return
+  const path = data.path + (data.message ? '?message=' + data.message : '')
+  // Repeated clicks while the sign-in screen loads should reuse that window.
+  const previous = signIns.get(data.account)
+  if (previous && previous.path === path) {
+    const tab = await worker.clients.get(previous.id)
+    if (tab && new worker.URL(tab.url).pathname === '/login') {
+      await tab.focus().catch(() => {})
       return
     }
-    if (source) {
-      try {
-        await source.focus()
-        source.postMessage(data)
-        return
-      } catch {
-        // The originating tab may have closed while the notification was pending.
-      }
-    }
-    await worker.clients.openWindow(data.path)
-  })())
+  }
+  const opened = await worker.clients.openWindow(path)
+  if (opened) signIns.set(data.account, { id: opened.id, path })
+}
+
+const clicks = new Map()
+worker.addEventListener('notificationclick', (event) => {
+  const { data, tag } = event.notification
+  event.notification.close()
+  if (!validRoute(data?.path) || !/^[a-f\d]{24}$/i.test(data.account) ||
+      (data.expiresAt && Date.now() >= data.expiresAt)) return
+  const message = /^message-([a-f\d]{24})$/i.exec(tag)?.[1]
+  const key = [data.account, data.path, message, event.action].join(':')
+  if (!clicks.has(key)) {
+    clicks.set(key, route({ ...data, message }, event.action === 'decline')
+      .finally(() => clicks.delete(key)))
+  }
+  event.waitUntil(clicks.get(key))
 })

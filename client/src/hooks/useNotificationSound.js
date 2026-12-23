@@ -1,6 +1,6 @@
 import { priorityLabels } from '../components/MessagePriority.jsx'
 import { useEffect, useRef } from 'react'
-import { api } from '../services/api.js'
+import { api, getToken } from '../services/api.js'
 import { closeDesktop, closeMatchingDesktop, currentPermission, logNotificationFailure, notificationDiagnostic, setNotificationView, showDesktop, useNotificationPreferences, validRoute } from '../services/notifications.js'
 import { useEvent } from '../context/realtime.jsx'
 
@@ -82,16 +82,40 @@ export function useNotificationSound(user, path, navigate) {
   }, [prefs.desktop, path, user.id])
 
   useEffect(() => {
-    const clicked = (event) => {
+    let sequence = 0
+    const clicked = async (event) => {
       const data = event.data || event.detail
-      if (data?.account !== user.id || !validRoute(data.path)) return
+      if (data?.type === 'relay-probe' && event.ports?.[0]) {
+        const port = event.ports[0]
+        const token = getToken()
+        if (!token || data.account !== user.id) return port.postMessage(false)
+        port.postMessage('pending')
+        // Keep the local session eligible during a temporary network outage.
+        const valid = await api.get('/auth/me', { timeout: 1400 })
+          .then(response => response.data.id === user.id)
+          .catch(error => error.response?.status !== 401 && error.response?.status !== 403)
+        port.postMessage(valid && token === getToken())
+        return
+      }
+      if (data?.account !== user.id || !getToken() || !validRoute(data.path) ||
+          (data.expiresAt && Date.now() >= data.expiresAt)) return
       if (data.action === 'decline') {
         if (data.path.startsWith('/meetings/')) void api.post(data.path + '/dismiss-call').catch(() => {})
-      } else navigate(data.path)
+        return
+      }
+      const request = ++sequence
+      if (data.path.startsWith('/chat/')) {
+        const allowed = await api.get('/conversations/' + data.path.split('/')[2])
+          .then(() => true).catch(() => false)
+        if (request !== sequence || !getToken()) return
+        if (!allowed) return navigate('/activity')
+      }
+      navigate(data.path, { state: { notificationMessage: data.message } })
     }
     navigator.serviceWorker?.addEventListener('message', clicked)
     window.addEventListener('relay-notification-click', clicked)
     return () => {
+      sequence++
       navigator.serviceWorker?.removeEventListener('message', clicked)
       window.removeEventListener('relay-notification-click', clicked)
     }

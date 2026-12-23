@@ -368,15 +368,53 @@ function Thread({ id, current, user, refresh }) {
     }
   }, [atBottom, last, pinnedOnly, searchOpen, showTyping])
 
+  const [located, setLocated] = useState(null)
+  const target = location.state?.notificationMessage ?? new URLSearchParams(location.search).get('message')
+  const locating = /^[a-f\d]{24}$/i.test(target) && located !== location.key
+  const first = messages[0]?._id
+  const hasOlder = more ?? result.data?.more
+  const found = byId.has(target)
   useEffect(() => {
-    if (!last || !conversationReady || (readAt && lastAt && Date.parse(readAt) >= Date.parse(lastAt)) ||
+    if (!locating || !conversationReady || !recent) return
+    if (pinnedOnly || searchOpen) {
+      setPinnedOnly(false)
+      setSearchOpen(false)
+      return
+    }
+    // History uses descending ObjectId cursors and already enforces retention.
+    if (!found && first && target < first && hasOlder) {
+      const controller = new AbortController()
+      api.get('/conversations/' + id + '/messages?before=' + first, { signal: controller.signal })
+        .then(({ data }) => {
+          if (controller.signal.aborted) return
+          setOlder(items => [...data.messages, ...items])
+          setMore(data.more)
+        }).catch(() => {
+          if (!controller.signal.aborted) setLocated(location.key)
+        })
+      return () => controller.abort()
+    }
+    setLocated(location.key)
+    const node = scroller.current?.querySelector('[data-message-id="' + target + '"]')
+    if (!node) {
+      void act(async () => true, 'This message is no longer available.')
+      return
+    }
+    node.scrollIntoView({ block: target === last ? 'nearest' : 'center' })
+    const panel = scroller.current
+    setAtBottom(panel.scrollHeight - panel.scrollTop - panel.clientHeight < 48)
+    if (!reduceMotion()) node.animate([{ outline: '2px solid currentColor' }, { outline: '2px solid transparent' }], 1800)
+  }, [act, locating, conversationReady, recent, pinnedOnly, searchOpen, found, first, target, hasOlder, id, location.key, last])
+
+  useEffect(() => {
+    if (locating || !last || !conversationReady || (readAt && lastAt && Date.parse(readAt) >= Date.parse(lastAt)) ||
       !atBottom || !readingWindow || pinnedOnly || searchOpen ||
       read.current === last || !document.hasFocus() || document.visibilityState !== 'visible') return
     const controller = new AbortController()
     api.put('/conversations/' + id + '/read', { message: last }, { signal: controller.signal })
       .then(() => { read.current = last }).catch(() => {})
     return () => controller.abort()
-  }, [id, last, lastAt, readAt, conversationReady, atBottom, readingWindow, pinnedOnly, searchOpen, result.version])
+  }, [locating, id, last, lastAt, readAt, conversationReady, atBottom, readingWindow, pinnedOnly, searchOpen, result.version])
 
   async function modify(message, fields) {
     const response = await act(() => api.patch('/conversations/' + id + '/messages/' + message._id, fields))

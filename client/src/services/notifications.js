@@ -195,9 +195,10 @@ export async function showDesktop(title, options, { suppressWhileViewing = false
     const notice = new Notification(title, basic)
     notice.onshow = resolve
     notice.onerror = () => reject(new DOMException('Browser rejected the desktop notification', 'OperationError'))
-    notice.onclick = () => {
-      window.focus()
-      window.dispatchEvent(new CustomEvent('relay-notification-click', { detail: wire.data }))
+    notice.onclick = (event) => {
+      event.preventDefault()
+      try { window.focus() } catch { /* Browser policy may prevent focus. */ }
+      window.dispatchEvent(new CustomEvent('relay-notification-click', { detail: { ...wire.data, message: /^message-([a-f\d]{24})$/i.exec(wire.tag)?.[1] } }))
       notice.close()
     }
   }), 3000)
