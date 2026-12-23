@@ -1,3 +1,4 @@
+import { TabTitleProvider } from './context/TabTitle.jsx'
 import { waitForRelay } from './services/readiness.js'
 import { IncomingCall, Meetings } from './pages/Meetings.jsx'
 import { Teams } from './pages/Teams.jsx'
@@ -76,4 +77,4 @@ function App() {
   </Routes></Suspense>
 }
 
-createRoot(document.getElementById('root')).render(<Provider store={store}><BrowserRouter><FeedbackProvider><OverlayProvider><App /></OverlayProvider></FeedbackProvider></BrowserRouter></Provider>)
+createRoot(document.getElementById('root')).render(<Provider store={store}><BrowserRouter><FeedbackProvider><OverlayProvider><TabTitleProvider><App /></TabTitleProvider></OverlayProvider></FeedbackProvider></BrowserRouter></Provider>)

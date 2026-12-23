@@ -63,6 +63,8 @@ test('notification clicks select the most recent matching Relay session without 
     await route(path, message._id)
     await target.waitForURL(base + path)
     await target.locator('[data-message-id="' + message._id + '"]').waitFor()
+    const label = chat === chats[0] ? 'Sender \u00b7 Chat' : chat === chats[1] ? 'Group \u00b7 Group' : '#Channel \u00b7 Channel'
+    await target.waitForFunction(text => document.title.endsWith(text + ' | Relay'), label)
     equal(context.pages().length, 3)
     equal(older.url(), base + '/activity')
     equal(other.url(), base + '/activity')

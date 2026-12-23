@@ -1,3 +1,4 @@
+import { useTitleUnread } from '../context/TabTitle.jsx'
 import { useEffect } from 'react'
 import { useEvent } from '../context/realtime.jsx'
 import { useLoad } from './useLoad.js'
@@ -11,11 +12,11 @@ export function useUnread() {
   useEvent('team', unread.reload)
   useEvent('conversation', unread.reload)
   const count = unread.data?.total || 0
+  useTitleUnread(count)
   useEffect(() => {
     const icon = document.getElementById('relay-favicon')
     if (!icon || !count) return
     const controller = new AbortController()
-    document.title = '(' + badgeText(count) + ') Relay'
     fetch('/relay.svg', { signal: controller.signal }).then((response) => response.text()).then((svg) => {
       if (controller.signal.aborted) return
       const badge = '<rect x="29" y="1" width="34" height="25" rx="11" fill="#b91c35"/>' +
@@ -25,7 +26,6 @@ export function useUnread() {
     }).catch(() => {})
     return () => {
       controller.abort()
-      document.title = 'Relay'
       icon.href = '/relay.svg'
     }
   }, [count])

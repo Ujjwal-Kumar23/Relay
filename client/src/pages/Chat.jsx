@@ -1,3 +1,4 @@
+import { useDetailTitle } from '../context/TabTitle.jsx'
 import { reduceMotion } from '../services/devicePreferences.js'
 import { GlassPopover } from '../components/GlassPopover.jsx'
 import { useDecision } from '../context/overlays.jsx'
@@ -71,6 +72,9 @@ export function Chat() {
   const list = conversations.data || []
   const summary = list.find((item) => item._id === conversationId)
   const current = detail.data ? { ...summary, ...detail.data, unread: summary?.unread } : summary
+  const kind = current?.kind === 'direct' ? 'Chat' : current?.kind === 'group' ? 'Group' : 'Channel'
+  const name = kind === 'Chat' ? current.members?.find(member => member?._id !== user.id)?.name : current?.title
+  useDetailTitle(conversationId && !detail.error ? name : null, kind)
   useEvent('profile:changed', changed => {
     if (current?.members?.some(member => member?._id === changed)) detail.scheduleReload()
     if (list.some(chat => chat.members?.some(member => member?._id === changed))) conversations.scheduleReload()

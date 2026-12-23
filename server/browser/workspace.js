@@ -669,12 +669,12 @@ test('Relay workspace in desktop and mobile browsers with realtime and WebRTC', 
   equal(await link.getAttribute('target'), '_blank')
   equal(await link.getAttribute('rel'), 'noopener noreferrer')
   await alex.locator('.message-list .mention').getByText('@Alex', { exact: true }).waitFor()
-  await second.waitForFunction(() => /^\(\d+\) Relay$/.test(document.title) &&
+  await second.waitForFunction(() => /^\(\d+\) Chat \| Relay$/.test(document.title) &&
     document.querySelector('#relay-favicon').href.startsWith('data:image/svg+xml,'), undefined, { polling: 100 })
-  await alex.waitForFunction((title) => document.title === title, await second.title(), { polling: 100 })
+  await alex.waitForFunction((title) => document.title === title, (await second.title()).replace('Chat | Relay', 'Jordan \u00b7 Chat | Relay'), { polling: 100 })
   await alex.bringToFront()
   await background.send('Emulation.setFocusEmulationEnabled', { enabled: true })
-  await second.waitForFunction(() => document.title === 'Relay' && document.querySelector('#relay-favicon').href.endsWith('/relay.svg'), undefined, { polling: 100 })
+  await second.waitForFunction(() => document.title === 'Chat | Relay' && document.querySelector('#relay-favicon').href.endsWith('/relay.svg'), undefined, { polling: 100 })
   await second.close()
   await jordan.bringToFront()
   await jordan.locator('.mobile-thread-menu').getByLabel('Conversation options').click()

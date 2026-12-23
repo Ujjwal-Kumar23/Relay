@@ -1,3 +1,4 @@
+import { useDetailTitle } from '../context/TabTitle.jsx'
 import { GlassPopover } from '../components/GlassPopover.jsx'
 import { useDecision } from '../context/overlays.jsx'
 import { MenuDetails } from '../components/MenuDetails.jsx'
@@ -30,6 +31,7 @@ export function Teams() {
   const list = useLoad('/teams')
   const invitations = useLoad('/invitations')
   const detail = useLoad(teamId ? '/teams/' + teamId : null)
+  useDetailTitle(!detail.error && (detail.data?.team?.name || list.data?.find(team => team._id === teamId)?.name), 'Team')
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState(null)
   const show = (mode, team) => setDialog({ mode, id: team?._id })

@@ -1,3 +1,4 @@
+import { useDetailTitle } from '../context/TabTitle.jsx'
 import { Room, Departed } from './Room.jsx'
 import { useSelector } from 'react-redux'
 import { useCallRecording } from '../hooks/useCallRecording.js'
@@ -32,6 +33,7 @@ export function Meetings() {
   const { meetingId } = useParams()
   const list = useLoad(meetingId ? null : '/meetings')
   const detail = useLoad(meetingId ? '/meetings/' + meetingId : null)
+  useDetailTitle(!detail.error && detail.data?.title, 'Meeting')
   useEvent('meeting', (event) => {
     if (!meetingId) list.reload()
     else if (event.id === meetingId) detail.reload()
